@@ -31,9 +31,9 @@ const PracticesSection = ({ theme }) => {
     ];
 
     return (
-        <section id="practices" className="relative h-screen bg-white dark:bg-black overflow-hidden transition-colors duration-1000 flex flex-col items-center justify-center px-12 md:px-24">
+        <section id="practices" className={`relative h-screen ${theme === 'dark' ? 'dark bg-black' : 'bg-white'} overflow-hidden transition-colors duration-1000 flex flex-col items-center justify-center px-12 md:px-24`}>
             {/* Top Page transition (Fog from previous) */}
-            <div className="absolute top-0 left-0 w-full h-[150px] z-20 pointer-events-none">
+            <div className="absolute top-0 left-0 w-full h-[200px] z-20 pointer-events-none">
                 <div className={`absolute inset-0 bg-gradient-to-t from-transparent ${theme === 'dark' ? 'to-black' : 'to-white'}`}></div>
             </div>
 
@@ -73,7 +73,7 @@ const PracticesSection = ({ theme }) => {
                             key={practice.id}
                             initial={{ opacity: 0, y: 100 }}
                             whileInView={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 1, delay: index * 0.15, ease: [0.22, 1, 0.36, 1] }}
+                            transition={{ duration: 1.5, delay: index * 0.2, ease: [0.25, 1, 0.5, 1] }}
                             viewport={{ once: false }}
                             className="group relative h-full rounded-2xl overflow-hidden cursor-pointer"
                         >

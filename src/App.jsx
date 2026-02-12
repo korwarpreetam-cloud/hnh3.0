@@ -6,19 +6,13 @@ import HealingStories from './assets/components/HealingStories';
 import PracticesSection from './assets/components/PracticesSection';
 
 function App() {
-    const [theme, setTheme] = useState('dark');
-
-    const toggleTheme = () => {
-        setTheme(prev => prev === 'dark' ? 'light' : 'dark');
-    };
-
     return (
-        <div className={`${theme} w-full min-h-screen bg-[#fdfcf0] dark:bg-black overflow-x-hidden flex flex-col relative transition-colors duration-700`}>
-            <HeaderV2 theme={theme} toggleTheme={toggleTheme} />
-            <HeroV2 theme={theme} />
-            <AboutSection theme={theme} />
-            <HealingStories theme={theme} />
-            <PracticesSection theme={theme} />
+        <div className="w-full min-h-screen bg-black overflow-x-hidden flex flex-col relative">
+            <HeaderV2 />
+            <HeroV2 />
+            <AboutSection />
+            <HealingStories theme="light" />
+            <PracticesSection theme="dark" />
         </div>
     );
 }

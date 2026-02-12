@@ -1,14 +1,13 @@
 import { motion, useScroll, useTransform } from 'framer-motion';
 import AnimatedButton from './AnimatedButton';
 
-const HeroV2 = ({ theme }) => {
+const HeroV2 = () => {
     const bgUrl = "https://i.pinimg.com/1200x/05/0d/2d/050d2d4bd16f73acf9d2293c1555d216.jpg";
     const { scrollY } = useScroll();
 
     // Scroll-linked background transformations
     const bgY = useTransform(scrollY, [0, 800], [0, -200]);
     const bgScale = useTransform(scrollY, [0, 800], [1.1, 0.9]); // Decreases size as scroll
-    const opacity = useTransform(scrollY, [0, 400], [1, 0]);
 
     // Animation variants for text
     const slideUp = {
@@ -25,7 +24,7 @@ const HeroV2 = ({ theme }) => {
     };
 
     return (
-        <main className="relative min-h-screen bg-[#fdfcf0] dark:bg-black overflow-hidden flex flex-col justify-between pt-48 pb-16 px-8 md:px-12 transition-colors duration-700">
+        <main className="dark relative min-h-screen bg-black overflow-hidden flex flex-col justify-between pt-48 pb-16 px-8 md:px-12">
             {/* Background Image with Scroll-Linked Animation */}
             <motion.div
                 style={{
@@ -35,18 +34,15 @@ const HeroV2 = ({ theme }) => {
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
                     backgroundRepeat: 'no-repeat',
-                    opacity: theme === 'dark' ? 0.8 : 0.95
+                    opacity: 0.95
                 }}
-                className={`absolute inset-0 z-0 transition-all duration-700 ${theme === 'dark' ? 'brightness-[0.4]' : 'brightness-[1.1] saturate-[0.8]'} `}
+                className="absolute inset-0 z-0 brightness-[1.1] saturate-[0.8]"
             >
                 <img src={bgUrl} alt="" className="hidden" loading="lazy" />
             </motion.div>
 
             {/* Overlay Gradient */}
-            <div className={`absolute inset-0 z-10 transition-all duration-700 ${theme === 'dark'
-                ? 'bg-gradient-to-br from-black via-transparent to-black/80'
-                : 'bg-gradient-to-br from-[#fdfcf0]/90 via-[#fdfcf0]/20 to-[#fdfcf0]/90'
-                }`}></div>
+            <div className="absolute inset-0 z-10 bg-gradient-to-br from-black/95 via-black/40 to-black/95"></div>
 
             {/* Top Content Row */}
             <div className="relative z-20 flex flex-col md:flex-row justify-between items-start pt-12">
@@ -57,7 +53,7 @@ const HeroV2 = ({ theme }) => {
                         initial="hidden"
                         animate="visible"
                         custom={0}
-                        className="font-playfair text-black/90 dark:text-white text-7xl md:text-[8rem] lg:text-[10rem] leading-[0.85] font-black uppercase tracking-tighter drop-shadow-2xl transition-colors duration-500"
+                        className="font-playfair text-white text-7xl md:text-[8rem] lg:text-[10rem] leading-[0.85] font-black uppercase tracking-tighter drop-shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
                     >
                         HEAR &<br />HEAL
                     </motion.h1>
@@ -70,7 +66,7 @@ const HeroV2 = ({ theme }) => {
                         initial="hidden"
                         animate="visible"
                         custom={1}
-                        className="text-[#86b973] dark:text-[#b5e7a0] text-[10px] font-bold tracking-[0.3em] uppercase mb-4 transition-colors duration-500"
+                        className="text-[#86b973] text-[10px] font-bold tracking-[0.3em] uppercase mb-4"
                     >
                         FREQUENCIES FOR THE SOUL
                     </motion.span>
@@ -80,7 +76,7 @@ const HeroV2 = ({ theme }) => {
                         initial="hidden"
                         animate="visible"
                         custom={2}
-                        className="text-black/70 dark:text-white/80 font-inter text-lg md:text-xl leading-relaxed mb-10 font-medium transition-colors duration-500"
+                        className="text-white/70 font-inter text-lg md:text-xl leading-relaxed mb-10 font-medium"
                     >
                         Our mission is to nurture inner peace through structured frequency programs designed for balance, clarity, and emotional release.
                     </motion.p>
@@ -112,7 +108,7 @@ const HeroV2 = ({ theme }) => {
                     custom={4}
                     className="max-w-xs mb-8 md:mb-0"
                 >
-                    <p className="text-black/30 dark:text-white/40 text-[9px] font-inter leading-relaxed tracking-wider uppercase transition-colors duration-500">
+                    <p className="text-white/30 text-[9px] font-inter leading-relaxed tracking-wider uppercase">
                         WE BRIDGING THE GAP BETWEEN MODERN ANXIETY AND HOLISTIC FREQUENCY HEALING.
                     </p>
                 </motion.div>
@@ -125,7 +121,7 @@ const HeroV2 = ({ theme }) => {
                     custom={5}
                     className="flex flex-col items-center md:items-end text-center md:text-right max-w-lg"
                 >
-                    <p className="text-black/60 dark:text-white/60 text-sm md:text-base font-medium mb-6 leading-relaxed transition-colors duration-500">
+                    <p className="text-white/60 text-sm md:text-base font-medium mb-6 leading-relaxed">
                         A digital sanctuary dedicated to helping individuals find their resonance, restore their rhythm, and rediscover their inner silence.
                     </p>
                     <AnimatedButton variant="outline" className="px-6 py-2">
@@ -135,10 +131,9 @@ const HeroV2 = ({ theme }) => {
             </div>
 
             {/* Decorative Accent */}
-            <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-[#b5e7a0]/10 to-transparent pointer-events-none"></div>
+            <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-[#86b973]/10 to-transparent pointer-events-none"></div>
         </main>
     );
 };
 
 export default HeroV2;
-
