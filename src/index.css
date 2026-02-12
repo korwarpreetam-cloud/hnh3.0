@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Indie+Flower&family=Inter:wght@400;600;800&family=Playfair+Display:wght@700;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    --bg-color: #fce7e7;
+    --header-bg: #f9cbcb;
+    --accent-green: #b5e7a0;
+    --text-dark: #333;
+}
+
+body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #000;
+    min-height: 100vh;
+    width: 100%;
+    overflow-x: hidden;
+}
+
+.font-indie {
+    font-family: 'Indie Flower', cursive;
+}
+
+.font-playfair {
+    font-family: 'Playfair Display', serif;
+}
+
+/* Custom fade for the bottom of the hero section */
+.bottom-fade {
+    background: linear-gradient(to top, #fce7e7 0%, transparent 100%);
+}
