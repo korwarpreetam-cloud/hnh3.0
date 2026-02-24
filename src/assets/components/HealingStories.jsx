@@ -62,12 +62,7 @@ const HealingStories = ({ theme }) => {
     const [hoveredIndex, setHoveredIndex] = useState(null);
 
     return (
-        <section id="testimonials" className="relative h-screen bg-[#b5e7a0] dark:bg-black flex flex-col items-center justify-center overflow-hidden transition-colors duration-1000">
-            {/* Removed Border and Hover Gradients */}
-
-
-            {/* Removed Top Fog Effect */}
-
+        <section id="sessions" className="relative h-screen bg-[#2c2c2c]/80 dark:bg-black/80 flex flex-col items-center justify-center overflow-hidden transition-colors duration-1000">
 
             <div className="w-[85%] max-w-[1400px] relative z-10 flex flex-col items-center">
                 <motion.div
@@ -77,9 +72,9 @@ const HealingStories = ({ theme }) => {
                     viewport={{ once: true }}
                     className="text-center mb-10"
                 >
-                    <span className="text-[#86b973] dark:text-[#b5e7a0] text-[10px] font-bold tracking-[0.5em] uppercase transition-colors duration-500">VOICES OF RESONANCE</span>
+                    <span className="text-white/60 dark:text-[#b5e7a0] text-[10px] font-bold tracking-[0.5em] uppercase transition-colors duration-500">VOICES OF RESONANCE</span>
                     <h2 className="font-playfair text-white dark:text-white text-5xl md:text-7xl font-black mt-2 transition-colors duration-500">
-                        Healing <span className={`italic font-medium ${theme === 'dark' ? 'text-white/40' : 'text-[#86b973]/60'}`}>Stories</span>
+                        Healing <span className={`italic font-medium ${theme === 'dark' ? 'text-white/40' : 'text-white/80'}`}>Stories</span>
                     </h2>
                 </motion.div>
 
@@ -98,7 +93,7 @@ const HealingStories = ({ theme }) => {
                 </div>
             </div>
 
-            {/* Removed Bottom Fog Effect */}
+            {/* Bottom Fog Effect - REMOVED */}
 
         </section>
     );
@@ -141,18 +136,18 @@ const TestimonialCard = ({ item, index, theme, onHover, onLeave }) => {
                 ease: [0.25, 1, 0.5, 1]
             }}
             viewport={{ once: false, amount: 0.1 }}
-            className={`relative rounded-2xl overflow-hidden group cursor-pointer ${item.gridClass} ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-black border-black/10 shadow-lg'} border transition-all duration-500`}
+            className={`relative rounded-2xl overflow-hidden group cursor-pointer ${item.gridClass} ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-[#f5f0e6] border-[#2c2c2c]/10 shadow-lg'} border transition-all duration-700 opacity-40 hover:opacity-100`}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
             <img
                 src={item.image}
                 alt={item.name}
-                className={`absolute inset-0 w-full h-full object-cover grayscale ${theme === 'dark' ? 'opacity-40' : 'opacity-80'} group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-1000 group-hover:scale-105`}
+                className={`absolute inset-0 w-full h-full object-cover grayscale opacity-60 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-1000 group-hover:scale-105`}
             />
 
             {/* Solid Overlay for Text Readability */}
-            <div className={`absolute inset-0 ${theme === 'dark' ? 'bg-black/40' : 'bg-black/40'} transition-all duration-700`}></div>
+            <div className={`absolute inset-0 ${theme === 'dark' ? 'bg-black/40' : 'bg-[#f5f0e6]/40'} group-hover:bg-opacity-20 transition-all duration-700`}></div>
             {/* Removed Hover Accent Gradient */}
 
 
@@ -161,13 +156,13 @@ const TestimonialCard = ({ item, index, theme, onHover, onLeave }) => {
                 <div className="relative z-10 transition-all duration-500 transform">
                     <motion.div
                         animate={{ y: isHovered ? -12 : 0 }}
-                        className="flex flex-col gap-1"
+                        className="flex flex-col gap-1 opacity-60 group-hover:opacity-100 transition-opacity duration-500"
                     >
                         <div className="flex items-center gap-2">
-                            <div className={`h-[1px] w-4 ${theme === 'dark' ? 'bg-[#b5e7a0]/50' : 'bg-[#b5e7a0]/50'}`}></div>
-                            <span className={`${theme === 'dark' ? 'text-[#b5e7a0]' : 'text-[#b5e7a0]'} text-[8px] font-bold tracking-widest uppercase`}>{item.role}</span>
+                            <div className={`h-[1px] w-4 ${theme === 'dark' ? 'bg-[#b5e7a0]/50' : 'bg-[#2c2c2c]/50'}`}></div>
+                            <span className={`${theme === 'dark' ? 'text-[#b5e7a0]' : 'text-[#2c2c2c]'} text-[8px] font-bold tracking-widest uppercase`}>{item.role}</span>
                         </div>
-                        <h3 className={`${theme === 'dark' ? 'text-white' : 'text-[#b5e7a0]'} font-playfair text-lg font-bold leading-tight transition-colors duration-500`}>{item.name}</h3>
+                        <h3 className={`${theme === 'dark' ? 'text-white' : 'text-[#2c2c2c]'} font-playfair text-lg font-bold leading-tight transition-colors duration-500`}>{item.name}</h3>
 
                         <AnimatePresence mode="wait">
                             {!isHovered ? (
@@ -176,7 +171,7 @@ const TestimonialCard = ({ item, index, theme, onHover, onLeave }) => {
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     exit={{ opacity: 0 }}
-                                    className={`${theme === 'dark' ? 'text-white/50' : 'text-[#b5e7a0]'} text-[10px] italic font-inter line-clamp-1 transition-colors duration-500`}
+                                    className={`${theme === 'dark' ? 'text-white/50' : 'text-[#2c2c2c]/80'} text-[10px] italic font-inter line-clamp-1 transition-colors duration-500`}
                                 >
                                     "{item.short}"
                                 </motion.p>
@@ -186,7 +181,7 @@ const TestimonialCard = ({ item, index, theme, onHover, onLeave }) => {
                                     initial={{ opacity: 0, y: 8 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: 8 }}
-                                    className={`${theme === 'dark' ? 'text-white/80' : 'text-[#b5e7a0]'} text-[10px] font-inter leading-tight transition-colors duration-500`}
+                                    className={`${theme === 'dark' ? 'text-white/80' : 'text-[#2c2c2c]'} text-[10px] font-inter leading-tight transition-colors duration-500`}
                                 >
                                     "{item.full}"
                                 </motion.p>
@@ -199,7 +194,7 @@ const TestimonialCard = ({ item, index, theme, onHover, onLeave }) => {
             {/* Decorative Stars */}
             <div className={`absolute top-4 left-5 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-500`}>
                 {[...Array(5)].map((_, i) => (
-                    <span key={i} className={`${theme === 'dark' ? 'text-[#b5e7a0]' : 'text-[#b5e7a0]'} text-[8px]`}>★</span>
+                    <span key={i} className={`${theme === 'dark' ? 'text-[#b5e7a0]' : 'text-[#2c2c2c]'} text-[8px]`}>★</span>
                 ))}
             </div>
         </motion.div>
