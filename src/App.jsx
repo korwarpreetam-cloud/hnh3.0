@@ -11,6 +11,7 @@ const HealingStories = lazy(() => import('./assets/components/HealingStories'));
 const PracticesSection = lazy(() => import('./assets/components/PracticesSection'));
 const ModulesSection = lazy(() => import('./assets/components/ModulesSection'));
 const Login = lazy(() => import('./assets/components/Login'));
+const ProfileDashboard = lazy(() => import('./assets/components/ProfileDashboard'));
 
 const PageWrapper = ({ children }) => (
     <motion.div
@@ -77,6 +78,11 @@ function App() {
                         <Route path="/login" element={
                             <PageWrapper>
                                 <Login />
+                            </PageWrapper>
+                        } />
+                        <Route path="/profile" element={
+                            <PageWrapper>
+                                <ProfileDashboard />
                             </PageWrapper>
                         } />
                     </Routes>

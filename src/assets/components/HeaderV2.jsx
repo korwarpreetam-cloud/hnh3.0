@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import AnimatedButton from './AnimatedButton';
 
 const HeaderV2 = ({ isDark }) => {
@@ -8,6 +8,24 @@ const HeaderV2 = ({ isDark }) => {
     const borderColor = isDark ? "border-white/10" : "border-black/10";
     const navBg = isDark ? "bg-white/10" : "bg-[#f5f0e6]/50";
     const logoBg = isDark ? "bg-white/10" : "bg-black/5";
+
+    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const location = useLocation();
+
+    useEffect(() => {
+        const token = localStorage.getItem('hnh_token');
+        setIsLoggedIn(!!token);
+    }, [location.pathname]);
+
+    const baseNavItems = ['HOME', 'ABOUT', 'MODULES', 'SESSIONS', 'PRACTICES'];
+    const navItems = isLoggedIn ? [...baseNavItems, 'PROFILE'] : baseNavItems;
+
+    const getNavLink = (item) => {
+        if (item === 'HOME') return '/';
+        if (item === 'MODULES') return '/modules';
+        if (item === 'PROFILE') return '/profile';
+        return `/#${item.toLowerCase()}`;
+    };
 
     return (
         <header className="absolute top-0 left-0 z-50 w-full px-12 md:px-20 py-10 flex justify-between items-center bg-transparent">
@@ -21,11 +39,15 @@ const HeaderV2 = ({ isDark }) => {
 
             {/* Navigation Pill */}
             <nav className={`hidden lg:flex items-center ${navBg} backdrop-blur-xl rounded-full px-12 py-4 border ${borderColor} gap-12 scale-110 shadow-sm transition-all duration-500`}>
-                {['HOME', 'ABOUT', 'MODULES', 'SESSIONS', 'PRACTICES'].map((item) => (
+                {navItems.map((item) => (
                     <Link
                         key={item}
-                        to={item === 'HOME' ? '/' : (item === 'MODULES' ? '/modules' : `/#${item.toLowerCase()}`)}
-                        className={`text-[12px] font-inter font-bold tracking-[0.2em] ${isDark ? "text-white/60 hover:text-white" : "text-[#2c2c2c]/60 hover:text-[#d65a31]"} transition-all duration-300`}
+                        to={getNavLink(item)}
+                        className={`text-[12px] font-inter font-bold tracking-[0.2em] transition-all duration-300 ${
+                            item === 'PROFILE'
+                                ? (isDark ? "text-[#b5e7a0] hover:text-white" : "text-[#86b973] hover:text-[#2c2c2c]")
+                                : (isDark ? "text-white/60 hover:text-white" : "text-[#2c2c2c]/60 hover:text-[#d65a31]")
+                        }`}
                     >
                         <motion.span
                             whileHover={{ scale: 1.1, x: 2 }}
@@ -43,15 +65,23 @@ const HeaderV2 = ({ isDark }) => {
 
             {/* Right Side Actions */}
             <div className="flex items-center gap-6">
-                {/* Login Button */}
-                <Link to="/login" className="scale-100 origin-right">
-                    <AnimatedButton variant="primary" className={`px-6 py-2.5 !bg-[#b5e7a0] !text-[#2c2c2c] !text-[11px] font-bold flex items-center gap-2 hover:!bg-white transition-all duration-300`}>
-                        LOGIN <span className="text-xl">→</span>
-                    </AnimatedButton>
-                </Link>
+                {isLoggedIn ? (
+                    <Link to="/profile" className="scale-100 origin-right">
+                        <AnimatedButton variant="primary" className={`px-6 py-2.5 !bg-[#b5e7a0] !text-[#2c2c2c] !text-[11px] font-bold flex items-center gap-2 hover:!bg-white transition-all duration-300`}>
+                            PROFILE <span className="text-xl">→</span>
+                        </AnimatedButton>
+                    </Link>
+                ) : (
+                    <Link to="/login" className="scale-100 origin-right">
+                        <AnimatedButton variant="primary" className={`px-6 py-2.5 !bg-[#b5e7a0] !text-[#2c2c2c] !text-[11px] font-bold flex items-center gap-2 hover:!bg-white transition-all duration-300`}>
+                            LOGIN <span className="text-xl">→</span>
+                        </AnimatedButton>
+                    </Link>
+                )}
             </div>
         </header>
     );
 };
 
 export default HeaderV2;
+
