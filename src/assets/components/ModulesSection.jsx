@@ -339,20 +339,20 @@ const ModulesSection = () => {
     const heroImage = filteredModules.length > 0 ? filteredModules[0].image : modules[0].image;
 
     return (
-        <section id="modules" className="min-h-screen bg-[#f5f0e6] text-[#2c2c2c] flex relative overflow-hidden pt-16">
+        <section id="modules" className="min-h-screen bg-[#f5f0e6] text-[#2c2c2c] flex relative overflow-hidden">
             
             {/* Sidebar Toggle Button (Floating) */}
             <button 
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
-                className={`fixed top-24 z-[70] p-2 bg-[#1c1a17] text-white rounded-r-xl shadow-lg transition-transform duration-300 ${isSidebarOpen ? "left-[260px]" : "left-0"}`}
+                className={`fixed top-20 z-[70] p-2 bg-[#1c1a17]/80 backdrop-blur-md text-white rounded-r-xl shadow-lg transition-all duration-300 ${isSidebarOpen ? "left-[260px]" : "left-0"}`}
                 title="Toggle Sidebar"
             >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d={isSidebarOpen ? "M15 18l-6-6 6-6" : "M9 18l6-6-6-6"} /></svg>
             </button>
 
             {/* Sidebar (Apple Music Style) */}
-            <aside className={`w-[260px] flex flex-col bg-[#1c1a17] text-[#f5f0e6] fixed top-16 bottom-0 left-0 overflow-y-auto hide-scrollbar z-[60] border-r border-[#1c1a17] transition-transform duration-300 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
-                <div className="p-6 flex flex-col gap-8">
+            <aside className={`w-[260px] flex flex-col bg-[#1c1a17] text-[#f5f0e6] fixed top-0 bottom-0 left-0 overflow-y-auto hide-scrollbar z-[60] border-r border-[#1c1a17] transition-transform duration-300 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
+                <div className="p-6 pt-20 flex flex-col gap-8">
                     {/* Search Field */}
                     <div className="relative w-full">
                         <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
