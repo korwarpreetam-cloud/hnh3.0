@@ -3,6 +3,7 @@ import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import HeaderV2 from './assets/components/HeaderV2';
 import Footer from './assets/components/Footer';
+import { PlayerProvider } from './assets/components/PlayerContext';
 
 // Lazy load components
 const HeroV2 = lazy(() => import('./assets/components/HeroV2'));
@@ -13,6 +14,7 @@ const ModulesSection = lazy(() => import('./assets/components/ModulesSection'));
 const SessionsSection = lazy(() => import('./assets/components/SessionsSection'));
 const Login = lazy(() => import('./assets/components/Login'));
 const ProfileDashboard = lazy(() => import('./assets/components/ProfileDashboard'));
+const EditProfile = lazy(() => import('./assets/components/EditProfile'));
 
 const PageWrapper = ({ children }) => (
     <motion.div
@@ -68,48 +70,57 @@ function App() {
     }, []);
 
     return (
-        <div className="w-full min-h-screen bg-[#f5f0e6] overflow-x-hidden flex flex-col relative">
-            {!isLoginPage && <HeaderV2 />}
-            <Suspense fallback={<LoadingScreen />}>
-                <AnimatePresence mode="wait">
-                    <Routes location={location} key={pathname}>
-                        <Route path="/" element={
-                            <PageWrapper>
-                                <HeroV2 />
-                                <AboutSection />
-                                <HealingStories theme="light" />
-                                <div id="practices" className="pb-32">
-                                    <PracticesSection theme="dark" />
-                                </div>
-                            </PageWrapper>
-                        } />
-                        <Route path="/modules" element={
-                            <PageWrapper>
-                                <ModulesSection />
-                            </PageWrapper>
-                        } />
-                        <Route path="/sessions" element={
-                            <PageWrapper>
-                                <SessionsSection />
-                            </PageWrapper>
-                        } />
-                        <Route path="/login" element={
-                            <PageWrapper>
-                                <Login />
-                            </PageWrapper>
-                        } />
-                        <Route path="/profile" element={
-                            <ProtectedRoute>
+        <PlayerProvider>
+            <div className="w-full min-h-screen bg-[#f5f0e6] overflow-x-hidden flex flex-col relative">
+                {!isLoginPage && <HeaderV2 />}
+                <Suspense fallback={<LoadingScreen />}>
+                    <AnimatePresence mode="wait">
+                        <Routes location={location} key={pathname}>
+                            <Route path="/" element={
                                 <PageWrapper>
-                                    <ProfileDashboard />
+                                    <HeroV2 />
+                                    <AboutSection />
+                                    <div id="practices" className="pb-32">
+                                        <PracticesSection theme="dark" />
+                                    </div>
+                                    <HealingStories theme="light" />
                                 </PageWrapper>
-                            </ProtectedRoute>
-                        } />
-                    </Routes>
-                </AnimatePresence>
-            </Suspense>
-            {!isLoginPage && <Footer />}
-        </div>
+                            } />
+                            <Route path="/modules" element={
+                                <PageWrapper>
+                                    <ModulesSection />
+                                </PageWrapper>
+                            } />
+                            <Route path="/sessions" element={
+                                <PageWrapper>
+                                    <SessionsSection />
+                                </PageWrapper>
+                            } />
+                            <Route path="/login" element={
+                                <PageWrapper>
+                                    <Login />
+                                </PageWrapper>
+                            } />
+                            <Route path="/profile" element={
+                                <ProtectedRoute>
+                                    <PageWrapper>
+                                        <ProfileDashboard />
+                                    </PageWrapper>
+                                </ProtectedRoute>
+                            } />
+                            <Route path="/edit-profile" element={
+                                <ProtectedRoute>
+                                    <PageWrapper>
+                                        <EditProfile />
+                                    </PageWrapper>
+                                </ProtectedRoute>
+                            } />
+                        </Routes>
+                    </AnimatePresence>
+                </Suspense>
+                {!isLoginPage && <Footer />}
+            </div>
+        </PlayerProvider>
     );
 }
 

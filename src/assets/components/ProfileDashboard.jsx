@@ -327,6 +327,13 @@ const ProfileDashboard = () => {
         if (profileDetails) {
             parsedUser.name = JSON.parse(profileDetails).name || parsedUser.name;
         }
+
+        const hnhDataRaw = localStorage.getItem('hnh_user_data');
+        if (hnhDataRaw) {
+            const hnhData = JSON.parse(hnhDataRaw);
+            parsedUser.avatar = hnhData.avatar || parsedUser.avatar;
+            parsedUser.name = hnhData.name || parsedUser.name;
+        }
         
         setUser(parsedUser);
         setEditedName(parsedUser.name || USER_DATA.name);
@@ -337,50 +344,35 @@ const ProfileDashboard = () => {
             try {
                 const headers = { 'Authorization': `Bearer ${token}` };
                 
-                // Fetch summary
-                const sumRes = await fetch('http://localhost:8000/api/dashboard/summary', { headers });
-                if (sumRes.ok) {
-                    const data = await sumRes.json();
+                const res = await fetch('http://localhost:8000/api/dashboard/all', { headers });
+                if (res.ok) {
+                    const data = await res.json();
+                    
+                    // Summary
                     setStats(prev => ({ 
                         ...prev, 
-                        sessions: data.sessionsCompleted, 
-                        minutes: data.minutesHealed, 
-                        streak: data.streak,
-                        mood: data.moodToday,
-                        score: data.wellnessScore
+                        sessions: data.summary.sessionsCompleted, 
+                        minutes: data.summary.minutesHealed, 
+                        streak: data.summary.streak,
+                        mood: data.summary.moodToday,
+                        score: data.summary.wellnessScore
                     }));
-                }
-
-                // Fetch activity chart data
-                const actRes = await fetch('http://localhost:8000/api/dashboard/weekly-activity', { headers });
-                if (actRes.ok) {
-                    const data = await actRes.json();
-                    USER_DATA.weeklyData = data.weeklyData || USER_DATA.weeklyData;
-                }
-                
-                // Fetch recent
-                const recRes = await fetch('http://localhost:8000/api/dashboard/recent-sessions', { headers });
-                if (recRes.ok) {
-                    const data = await recRes.json();
-                    if(data.sessions.length > 0) setRecentSessions(data.sessions);
-                }
-                
-                // Fetch mood logs
-                const moodRes = await fetch('http://localhost:8000/api/dashboard/mood-logs', { headers });
-                if (moodRes.ok) {
-                    const data = await moodRes.json();
-                    if(data.logs.length > 0) {
-                        const formattedLogs = data.logs.map(m => ({ mood: m.mood, note: m.note, date: m.date }));
-                        setMoodLog(formattedLogs);
+                    
+                    // Weekly Data
+                    if (data.weeklyData) USER_DATA.weeklyData = data.weeklyData;
+                    
+                    // Recent Sessions
+                    if (data.recentSessions && data.recentSessions.length > 0) {
+                        setRecentSessions(data.recentSessions);
                     }
-                }
-                
-                // Fetch milestones
-                const mileRes = await fetch('http://localhost:8000/api/dashboard/milestones', { headers });
-                if (mileRes.ok) {
-                    const data = await mileRes.json();
-                    if(data.milestones && data.milestones.length > 0) {
-                        // Map backend format to UI format
+                    
+                    // Mood logs
+                    if(data.moodLogs && data.moodLogs.length > 0) {
+                        setMoodLog(data.moodLogs);
+                    }
+                    
+                    // Milestones
+                    if (data.milestones && data.milestones.length > 0) {
                         const formattedMilestones = data.milestones.map(m => ({
                             title: m.name,
                             desc: m.description,
@@ -456,292 +448,261 @@ const ProfileDashboard = () => {
     const [streak, strRef] = useAnimatedCounter(stats.streak);
 
     return (
-        <div className="min-h-screen w-full bg-[#f5f0e6] overflow-x-hidden">
-            {/* ── Background Decorations ── */}
+
+        <div className="min-h-screen w-full bg-gradient-to-br from-[#f8f6f0] to-[#e8e4da] overflow-x-hidden font-inter relative">
+            {/* Background Grain/Mesh */}
+            <div className="fixed inset-0 pointer-events-none z-0 opacity-40 mix-blend-overlay" style={{backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.65%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E")'}}></div>
             <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute top-[-20%] right-[-10%] w-[60%] h-[60%] bg-[#b5e7a0]/10 rounded-full blur-[150px]" />
-                <div className="absolute bottom-[-20%] left-[-10%] w-[50%] h-[50%] bg-[#d65a31]/5 rounded-full blur-[150px]" />
+                <div className="absolute top-[-10%] right-[-5%] w-[50%] h-[50%] bg-[#f2e6cb]/40 rounded-full blur-[120px]" />
+                <div className="absolute bottom-[-10%] left-[-5%] w-[40%] h-[40%] bg-[#e3eedc]/40 rounded-full blur-[100px]" />
             </div>
 
-            {/* ── Profile Hero ── */}
-            <section className="relative pt-36 pb-16 px-8 md:px-20">
-                <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                    className="max-w-6xl mx-auto bg-white rounded-[32px] p-8 md:p-12 shadow-xl border border-black/5 flex flex-col md:flex-row items-center gap-8 relative z-10"
-                >
-                    {/* Avatar */}
-                    <div className="relative flex-shrink-0">
-                        <div className="w-24 h-24 md:w-28 md:h-28 rounded-full bg-gradient-to-br from-[#86b973] to-[#b5e7a0] flex items-center justify-center shadow-lg">
-                            <span className="text-3xl md:text-4xl font-bold text-white font-playfair">{displayInitials}</span>
+            <div className="relative z-10 max-w-[1400px] mx-auto px-6 lg:px-12 pt-32 pb-20">
+                {/* Header Area */}
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
+                    <div>
+                        <h1 className="text-4xl md:text-5xl font-playfair font-black text-[#2c2c2c] tracking-tight">Welcome in, {displayName.split(' ')[0]}</h1>
+                        <p className="text-[#2c2c2c]/50 text-sm mt-2 font-medium">Your personal wellness metrics and journey.</p>
+                    </div>
+                    {/* Top Stats Mini */}
+                    <div className="flex bg-white/60 backdrop-blur-md rounded-full px-6 py-3 gap-8 shadow-sm border border-white/80">
+                        <div className="flex items-center gap-3">
+                            <div className="text-2xl font-playfair font-bold text-[#2c2c2c]">{stats.sessions}</div>
+                            <div className="text-[10px] uppercase tracking-wider font-bold text-[#2c2c2c]/40 leading-tight">Total<br/>Sessions</div>
                         </div>
-                        <motion.div
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            transition={{ delay: 0.5, type: 'spring' }}
-                            className="absolute -bottom-1 -right-1 bg-[#86b973] text-white text-[9px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-md"
+                        <div className="w-px h-8 bg-[#2c2c2c]/10"></div>
+                        <div className="flex items-center gap-3">
+                            <div className="text-2xl font-playfair font-bold text-[#2c2c2c]">{stats.streak}</div>
+                            <div className="text-[10px] uppercase tracking-wider font-bold text-[#2c2c2c]/40 leading-tight">Day<br/>Streak</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+                    {/* ── LEFT COLUMN: Profile ── */}
+                    <div className="xl:col-span-1 flex flex-col gap-6">
+                        {/* Profile Card */}
+                        <motion.div 
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="bg-white/70 backdrop-blur-xl rounded-[32px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white flex flex-col items-center text-center relative"
                         >
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                            VERIFIED
+                            <div className="relative z-10 w-32 h-32 rounded-full bg-white p-1.5 shadow-xl shrink-0 mb-4 mt-6">
+                                <div className="w-full h-full rounded-full bg-[#2c2c2c] flex items-center justify-center text-white text-4xl font-playfair font-black relative overflow-hidden">
+                                    <div className="absolute inset-0 bg-gradient-to-tr from-transparent to-white/20"></div>
+                                    {user?.avatar ? (
+                                        <img src={user.avatar} alt={displayName} className="w-full h-full object-cover absolute inset-0 z-10" />
+                                    ) : (
+                                        <span className="relative z-10">{displayInitials}</span>
+                                    )}
+                                </div>
+                            </div>
+                            
+                            {isEditingProfile ? (
+                                <div className="flex flex-col items-center gap-2 w-full">
+                                    <input 
+                                        type="text" 
+                                        value={editedName} 
+                                        onChange={(e) => setEditedName(e.target.value)}
+                                        className="w-full text-center font-playfair text-xl font-bold text-[#2c2c2c] border-b-2 border-[#86b973] bg-transparent outline-none pb-1"
+                                        autoFocus
+                                    />
+                                    <div className="flex gap-2 w-full mt-2">
+                                        <button onClick={handleSaveProfile} className="flex-1 py-2 text-[10px] font-bold bg-[#86b973] text-white rounded-xl">SAVE</button>
+                                        <button onClick={() => setIsEditingProfile(false)} className="flex-1 py-2 text-[10px] font-bold border border-[#2c2c2c]/10 text-[#2c2c2c]/60 rounded-xl">CANCEL</button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <h2 className="text-xl font-playfair font-black text-[#2c2c2c]">{displayName}</h2>
+                                    <p className="text-[#2c2c2c]/50 text-xs font-bold uppercase tracking-widest mt-1">{USER_DATA.role}</p>
+                                </>
+                            )}
+                            
+                            <div className="w-full mt-6 flex justify-center pt-6 border-t border-[#2c2c2c]/5">
+                                <span className="bg-[#86b973] text-white text-xs font-bold px-4 py-2 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-2">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
+                                    Active Member
+                                </span>
+                            </div>
+                        </motion.div>
+
+                        {/* Menus / Meta list */}
+                        <motion.div 
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.1 }}
+                            className="bg-white/70 backdrop-blur-xl rounded-[32px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white"
+                        >
+                            <div className="flex flex-col gap-4">
+                                <Link to="/edit-profile" className="flex items-center justify-between p-3 rounded-2xl hover:bg-white transition-colors group">
+                                    <div className="flex items-center gap-3 text-[#2c2c2c]/70 font-bold text-sm">
+                                        <div className="w-8 h-8 rounded-full bg-[#f2e6cb] flex items-center justify-center text-[#2c2c2c]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></div>
+                                        Edit Profile
+                                    </div>
+                                    <span className="text-[#2c2c2c]/30 group-hover:text-[#2c2c2c] transition-colors">→</span>
+                                </Link>
+                                <button onClick={() => setMoodModalOpen(true)} className="flex items-center justify-between p-3 rounded-2xl hover:bg-white transition-colors group">
+                                    <div className="flex items-center gap-3 text-[#2c2c2c]/70 font-bold text-sm">
+                                        <div className="w-8 h-8 rounded-full bg-[#e3eedc] flex items-center justify-center text-[#2c2c2c]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg></div>
+                                        Log Mood
+                                    </div>
+                                    <span className="text-[#2c2c2c]/30 group-hover:text-[#2c2c2c] transition-colors">→</span>
+                                </button>
+                                <button onClick={handleLogout} className="flex items-center justify-between p-3 rounded-2xl hover:bg-white transition-colors group">
+                                    <div className="flex items-center gap-3 text-[#d65a31]/80 font-bold text-sm">
+                                        <div className="w-8 h-8 rounded-full bg-[#d65a31]/10 flex items-center justify-center text-[#d65a31]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></div>
+                                        Logout
+                                    </div>
+                                    <span className="text-[#d65a31]/30 group-hover:text-[#d65a31] transition-colors">→</span>
+                                </button>
+                            </div>
                         </motion.div>
                     </div>
 
-                    {/* Info */}
-                    <div className="flex-1 text-center md:text-left">
-                        {isEditingProfile ? (
-                            <div className="flex items-center gap-3 mb-2 justify-center md:justify-start">
-                                <input 
-                                    type="text" 
-                                    value={editedName} 
-                                    onChange={(e) => setEditedName(e.target.value)}
-                                    className="font-playfair text-2xl md:text-3xl font-bold text-[#2c2c2c] border-b-2 border-[#86b973] bg-transparent outline-none pb-1"
-                                    autoFocus
-                                />
-                                <button onClick={handleSaveProfile} className="text-[10px] font-bold bg-[#86b973] text-white px-3 py-1.5 rounded-md tracking-wider">SAVE</button>
-                                <button onClick={() => setIsEditingProfile(false)} className="text-[10px] font-bold border border-[#2c2c2c]/20 text-[#2c2c2c]/60 px-3 py-1.5 rounded-md tracking-wider hover:bg-black/5">CANCEL</button>
-                            </div>
-                        ) : (
-                            <h1 className="text-3xl md:text-4xl font-playfair font-bold text-[#2c2c2c] mb-1">{displayName}</h1>
-                        )}
-                        <p className="text-[#2c2c2c]/50 font-inter text-sm mb-1">{USER_DATA.role}</p>
-                        <p className="text-[10px] font-bold text-[#2c2c2c]/30 uppercase tracking-[0.2em] mb-4">Member since {USER_DATA.joined}</p>
-                        <div className="flex gap-2 justify-center md:justify-start flex-wrap">
-                            {USER_DATA.tags.map(tag => (
-                                <span key={tag} className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#f5f0e6] text-[#2c2c2c]/60 border border-black/5">
-                                    {tag}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex flex-col gap-3 flex-shrink-0">
-                        <motion.button
-                            whileHover={{ scale: 1.03 }}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => setIsEditingProfile(true)}
-                            className="px-6 py-3 rounded-xl bg-[#2c2c2c] text-white text-[11px] font-bold uppercase tracking-[0.15em] flex items-center gap-2 shadow-lg hover:shadow-xl transition-all duration-300"
+                    {/* ── RIGHT COLUMN: Grid Dashboard ── */}
+                    <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        
+                        {/* Progress Chart */}
+                        <motion.div 
+                            ref={minRef}
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="md:col-span-2 bg-white/70 backdrop-blur-xl rounded-[32px] p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white flex flex-col justify-between"
                         >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                            </svg>
-                            Edit Profile
-                        </motion.button>
-                        <motion.button
-                            whileHover={{ scale: 1.03 }}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={handleLogout}
-                            className="px-6 py-3 rounded-xl border border-[#d65a31]/30 text-[#d65a31] text-[11px] font-bold uppercase tracking-[0.15em] hover:bg-[#d65a31]/5 transition-all duration-300"
-                        >
-                            Logout
-                        </motion.button>
-                    </div>
-                </motion.div>
-            </section>
-
-            {/* ── Dashboard Title ── */}
-            <section className="px-8 md:px-20 mb-8 relative z-10">
-                <div className="max-w-6xl mx-auto">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6 }}
-                    >
-                        <h2 className="text-4xl md:text-5xl font-playfair font-bold text-[#2c2c2c]">
-                            Your <em className="font-normal italic">Healing Dashboard</em>
-                        </h2>
-                        <p className="text-[#2c2c2c]/50 font-inter mt-2">Track your personal wellness journey</p>
-                    </motion.div>
-                </div>
-            </section>
-
-            {/* ── Stats Row ── */}
-            <section className="px-8 md:px-20 mb-8 relative z-10">
-                <div className="max-w-6xl mx-auto flex flex-wrap gap-4">
-                    <div ref={sessRef} className="flex-1 min-w-[200px]">
-                        <StatCard icon="▶" value={sessions} label="Sessions Completed" trend="+3 this week" color="#86b973" delay={0} />
-                    </div>
-                    <div ref={minRef} className="flex-1 min-w-[200px]">
-                        <StatCard icon="⏱" value={minutes.toLocaleString()} label="Minutes Healed" trend="+45 this week" color="#a78bfa" delay={0.1} />
-                    </div>
-                    <div ref={strRef} className="flex-1 min-w-[200px]">
-                        <StatCard icon="⚡" value={streak} label="Day Streak 🔥" trend="Personal best!" color="#d65a31" delay={0.2} />
-                    </div>
-                    <StatCard icon="😌" value={stats.mood} label="Mood Today" trend="vs past trends" color="#86b973" delay={0.3} />
-                </div>
-            </section>
-
-            {/* ── Charts Row ── */}
-            <section className="px-8 md:px-20 mb-8 relative z-10">
-                <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Bar Chart */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6 }}
-                        className="bg-white rounded-2xl p-6 shadow-md border border-black/5 lg:col-span-1"
-                    >
-                        <div className="flex justify-between items-center mb-2">
-                            <h3 className="font-playfair font-bold text-lg text-[#2c2c2c]">Weekly Activity</h3>
-                            <div className="flex items-center gap-3 text-[10px] font-bold text-[#2c2c2c]/40">
-                                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#86b973]"></span>Sessions</span>
-                                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#d65a31]/40"></span>Mood</span>
+                            <div className="flex justify-between items-start mb-6">
+                                <div>
+                                    <h3 className="text-sm font-bold text-[#2c2c2c]/50 uppercase tracking-widest mb-1">Progress</h3>
+                                    <div className="flex items-baseline gap-2 text-[#2c2c2c]">
+                                        <span className="text-4xl md:text-5xl font-playfair font-black">{minRef ? minutes : stats.minutes}</span>
+                                        <span className="text-sm font-bold text-[#2c2c2c]/50 uppercase tracking-wider">Minutes</span>
+                                    </div>
+                                </div>
+                                <div className="bg-[#f0c341]/20 text-[#2c2c2c] px-4 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                                    <span className="w-2 h-2 rounded-full bg-[#f0c341]"></span> This Week
+                                </div>
                             </div>
-                        </div>
-                        <BarChart data={USER_DATA.weeklyData} moodData={USER_DATA.weeklyMood} />
-                    </motion.div>
-
-                    {/* Wellness Ring */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6, delay: 0.1 }}
-                        className="bg-white rounded-2xl p-6 shadow-md border border-black/5 flex flex-col items-center justify-center"
-                    >
-                        <h3 className="font-playfair font-bold text-lg text-[#2c2c2c] mb-4 self-start">Wellness Score</h3>
-                        <WellnessRing score={stats.score} moodBalance={USER_DATA.moodBalance} />
-                    </motion.div>
-
-                    {/* Milestones */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6, delay: 0.2 }}
-                        className="bg-white rounded-2xl p-6 shadow-md border border-black/5"
-                    >
-                        <h3 className="font-playfair font-bold text-lg text-[#2c2c2c] mb-4">Journey Milestones</h3>
-                        <div className="flex flex-col gap-3">
-                            {milestones.map((m, i) => (
-                                <motion.div
-                                    key={m.title}
-                                    initial={{ opacity: 0, x: -10 }}
-                                    whileInView={{ opacity: 1, x: 0 }}
-                                    viewport={{ once: true }}
-                                    transition={{ delay: 0.1 * i, duration: 0.4 }}
-                                    className={`flex items-center gap-3 p-3 rounded-xl transition-all duration-300 ${m.done ? 'bg-[#86b973]/10' : 'bg-[#f5f0e6]/50'
-                                        }`}
-                                >
-                                    <span className="text-xl flex-shrink-0">{m.icon}</span>
-                                    <div className="flex-1 min-w-0">
-                                        <h4 className="text-sm font-bold text-[#2c2c2c] truncate">{m.title}</h4>
-                                        <p className="text-[10px] text-[#2c2c2c]/40 truncate">{m.desc}</p>
-                                    </div>
-                                    {m.done ? (
-                                        <div className="w-6 h-6 rounded-full bg-[#86b973] flex items-center justify-center flex-shrink-0">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round"><path d="M5 13l4 4L19 7" /></svg>
+                            
+                            <div className="w-full h-32 flex items-end gap-3 px-2">
+                                {USER_DATA.weeklyData.map((val, i) => (
+                                    <div key={i} className="flex-1 flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+                                        <div className="absolute opacity-0 group-hover:opacity-100 -translate-y-8 bg-[#2c2c2c] text-white text-[10px] font-bold px-2 py-1 rounded transition-opacity">
+                                            {val}x
                                         </div>
-                                    ) : (
-                                        <div className="flex items-center gap-2 flex-shrink-0">
-                                            <div className="w-16 h-1.5 bg-black/5 rounded-full overflow-hidden">
-                                                <motion.div
-                                                    initial={{ width: 0 }}
-                                                    whileInView={{ width: `${m.progress}%` }}
-                                                    viewport={{ once: true }}
-                                                    transition={{ duration: 1, delay: 0.3 }}
-                                                    className="h-full bg-[#d65a31]/60 rounded-full"
-                                                />
-                                            </div>
-                                            <span className="text-[9px] font-bold text-[#2c2c2c]/40">{m.current}/{m.total}</span>
-                                        </div>
-                                    )}
-                                </motion.div>
-                            ))}
-                        </div>
-                    </motion.div>
-                </div>
-            </section>
-
-            {/* ── Lower Row ── */}
-            <section className="px-8 md:px-20 pb-20 relative z-10">
-                <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* Recent Sessions */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6 }}
-                        className="bg-white rounded-2xl p-6 shadow-md border border-black/5"
-                    >
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="font-playfair font-bold text-lg text-[#2c2c2c]">Recent Sessions</h3>
-                            <span className="text-[10px] font-bold text-[#86b973] uppercase tracking-wider cursor-pointer hover:text-[#2c2c2c] transition-colors">See All →</span>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            {recentSessions.map((s, i) => (
-                                <motion.div
-                                    key={s.title + i}
-                                    initial={{ opacity: 0, x: -10 }}
-                                    whileInView={{ opacity: 1, x: 0 }}
-                                    viewport={{ once: true }}
-                                    transition={{ delay: 0.08 * i, duration: 0.4 }}
-                                    whileHover={{ x: 4, backgroundColor: '#faf8f3' }}
-                                    className="flex items-center gap-4 p-3 rounded-xl cursor-pointer transition-all duration-200"
-                                >
-                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0" style={{ background: `${s.color}20` }}>
-                                        {s.icon}
+                                        <div 
+                                            className="w-full rounded-t-[8px] bg-[#2c2c2c] min-h-[4px] relative transition-all duration-500 group-hover:bg-[#86b973]"
+                                            style={{ height: `${Math.max((val / 5) * 100, 5)}%` }}
+                                        ></div>
+                                        <span className="text-[10px] font-bold text-[#2c2c2c]/40 uppercase tracking-widest">{DAYS[i]}</span>
                                     </div>
-                                    <div className="flex-1 min-w-0">
-                                        <h4 className="text-sm font-bold text-[#2c2c2c] truncate">{s.title}</h4>
-                                        <span className="text-[10px] text-[#2c2c2c]/40 font-bold">{s.type} • {s.duration}</span>
-                                    </div>
-                                    <span className="text-[10px] font-bold text-[#2c2c2c]/30 flex-shrink-0">{s.date}</span>
-                                </motion.div>
-                            ))}
-                        </div>
-                    </motion.div>
-
-                    {/* Mood Journal */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6, delay: 0.1 }}
-                        className="bg-white rounded-2xl p-6 shadow-md border border-black/5"
-                    >
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="font-playfair font-bold text-lg text-[#2c2c2c]">Mood Journal</h3>
-                            <motion.button
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                                onClick={() => setMoodModalOpen(true)}
-                                className="px-4 py-2 rounded-xl bg-[#86b973] text-white text-[10px] font-bold uppercase tracking-wider shadow-md hover:shadow-lg transition-all duration-300"
-                            >
-                                + Log Mood
-                            </motion.button>
-                        </div>
-                        <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1" style={{ scrollbarWidth: 'thin', scrollbarColor: '#e0ddd6 transparent' }}>
-                            <AnimatePresence>
-                                {moodLog.map((entry, i) => (
-                                    <motion.div
-                                        key={entry.date + entry.mood}
-                                        initial={{ opacity: 0, y: -10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, y: -10 }}
-                                        transition={{ delay: 0.05 * i, duration: 0.3 }}
-                                        className="flex items-start gap-3 p-3 rounded-xl bg-[#f5f0e6]/40 hover:bg-[#f5f0e6] transition-all duration-200"
-                                    >
-                                        <span className="text-2xl flex-shrink-0">{entry.mood.split(' ')[0]}</span>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-bold text-[#2c2c2c]">{entry.mood}</div>
-                                            <p className="text-[11px] text-[#2c2c2c]/50 mt-0.5">{entry.note}</p>
-                                            <span className="text-[9px] font-bold text-[#2c2c2c]/30 uppercase tracking-wider mt-1 block">{entry.date}</span>
-                                        </div>
-                                    </motion.div>
                                 ))}
-                            </AnimatePresence>
-                        </div>
-                    </motion.div>
-                </div>
-            </section>
+                            </div>
+                        </motion.div>
 
-            {/* Mood Modal */}
-            <MoodModal isOpen={moodModalOpen} onClose={() => setMoodModalOpen(false)} onSave={handleMoodSave} />
+                        {/* Wellness Ring / Time Tracker */}
+                        <motion.div 
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.1 }}
+                            className="bg-white/70 backdrop-blur-xl rounded-[32px] p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white flex flex-col items-center justify-between"
+                        >
+                            <div className="w-full flex justify-between items-start">
+                                <h3 className="text-sm font-bold text-[#2c2c2c]/50 uppercase tracking-widest">Wellness</h3>
+                                <div className="w-8 h-8 rounded-full bg-white shadow-sm flex items-center justify-center text-[#2c2c2c]/30">↗</div>
+                            </div>
+
+                            <div className="flex-1 flex items-center justify-center my-4">
+                                <WellnessRing score={stats.score} moodBalance={USER_DATA.moodBalance} />
+                            </div>
+
+                            <div className="flex gap-4 w-full mt-4">
+                                <div className="flex-1 flex flex-col items-center p-3 rounded-2xl bg-white shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2c2c2c" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                                </div>
+                                <div className="flex-1 flex flex-col items-center p-3 rounded-2xl bg-[#2c2c2c] shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5"><path d="M10 9v6m4-6v6"/></svg>
+                                </div>
+                            </div>
+                        </motion.div>
+
+                        {/* Recent Activity / Agenda */}
+                        <motion.div 
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.2 }}
+                            className="md:col-span-2 bg-white/70 backdrop-blur-xl rounded-[32px] p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white flex flex-col"
+                        >
+                            <div className="flex justify-between items-center mb-6 border-b border-[#2c2c2c]/5 pb-4">
+                                <h3 className="font-playfair text-[#2c2c2c] text-xl font-bold">Recent Journey</h3>
+                                <div className="flex gap-2">
+                                    {['Sep', 'Oct', 'Nov'].map((m) => (
+                                        <button key={m} className={"text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider " + (m === 'Nov' ? 'bg-[#2c2c2c] text-white' : 'text-[#2c2c2c]/40 hover:bg-white')}>{m}</button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col gap-3">
+                                {recentSessions.slice(0, 3).map((session, i) => (
+                                    <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-2xl bg-white hover:shadow-md border border-transparent hover:border-[#2c2c2c]/5 transition-all group">
+                                        <div className="flex items-center gap-4">
+                                            <span className="text-xs font-bold text-[#2c2c2c]/40 w-16 uppercase tracking-wider">{session.date}</span>
+                                            <div className="flex bg-[#2c2c2c] text-white text-[10px] font-bold rounded-full px-4 py-2 items-center gap-2">
+                                                {session.title}
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-4 mt-3 sm:mt-0 ml-20 sm:ml-0">
+                                            <span className="text-[10px] font-bold text-[#2c2c2c]/40 uppercase tracking-widest">{session.type}</span>
+                                            <div className="w-8 h-8 rounded-full overflow-hidden border border-white bg-[#f2e6cb] flex items-center justify-center -ml-2 text-sm z-10 relative">
+                                                {session.icon}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </motion.div>
+
+                        {/* Onboarding / Milestones (Dark Card) */}
+                        <motion.div 
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.3 }}
+                            className="bg-[#2c2c2c] rounded-[32px] p-8 shadow-2xl flex flex-col relative overflow-hidden"
+                        >
+                            {/* Inner glow accent */}
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-[40px]"></div>
+
+                            <div className="flex justify-between items-center mb-8 relative z-10">
+                                <h3 className="font-playfair text-white text-xl font-bold">Milestones</h3>
+                                <span className="text-3xl font-playfair font-black text-white/20">
+                                    {milestones.filter(m => m.done).length}<span className="text-lg">/{milestones.length}</span>
+                                </span>
+                            </div>
+
+                            <div className="flex flex-col gap-4 relative z-10 flex-1 justify-center max-h-[300px] overflow-y-auto pr-2" style={{ scrollbarWidth: 'thin', scrollbarColor: '#444 transparent' }}>
+                                {milestones.map((m, i) => (
+                                    <div key={i} className="flex items-center gap-4 group">
+                                        <div className={"w-10 h-10 rounded-2xl flex items-center justify-center text-lg " + (m.done ? 'bg-[#86b973] text-white shadow-[#86b973]/30 shadow-lg' : 'bg-white/5 text-white/30 border border-white/10')}>
+                                            {m.done ? "✓" : m.icon}
+                                        </div>
+                                        <div className="flex-1">
+                                            <h4 className={"text-sm font-bold truncate " + (m.done ? 'text-white' : 'text-white/60')}>{m.title}</h4>
+                                            <p className="text-[10px] text-white/30 font-medium truncate mt-0.5">{m.desc}</p>
+                                        </div>
+                                        <div className={"w-4 h-4 rounded-full border-2 " + (m.done ? 'border-[#86b973] bg-[#86b973]' : 'border-white/20')}></div>
+                                    </div>
+                                ))}
+                            </div>
+                        </motion.div>
+                    </div>
+                </div>
+
+                {/* Mood Modal */}
+                <MoodModal isOpen={moodModalOpen} onClose={() => setMoodModalOpen(false)} onSave={handleMoodSave} />
+            </div>
         </div>
     );
 };

@@ -1,3 +1,4 @@
+import logoImg from '../logo.png';
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
@@ -33,7 +34,7 @@ const HeaderV2 = ({ isDark }) => {
             {/* Logo/Brand */}
             <Link to="/" className="flex items-center scale-[1.35] origin-left cursor-pointer">
                 <img 
-                    src="/logo.png" 
+                    src={logoImg} 
                     alt="Hear n Heal Logo" 
                     className="h-16 w-auto object-contain mix-blend-multiply drop-shadow-sm transition-transform duration-500 hover:scale-105" 
                 />

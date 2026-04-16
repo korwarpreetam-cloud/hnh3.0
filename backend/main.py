@@ -93,6 +93,31 @@ class GuestUsageModel(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     last_active = Column(DateTime, default=datetime.utcnow)
 
+class PlaylistModel(Base):
+    __tablename__ = "playlists"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, index=True)
+    name = Column(String, nullable=False)
+    description = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class SongModel(Base):
+    __tablename__ = "songs"
+    id = Column(Integer, primary_key=True, index=True) # Let's use frontend ID or autoincrement
+    title = Column(String, nullable=False)
+    artist = Column(String, nullable=True)
+    image_url = Column(String, nullable=True)
+    audio_url = Column(String, nullable=True)
+    duration = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class PlaylistSongModel(Base):
+    __tablename__ = "playlist_songs"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    playlist_id = Column(Integer, index=True)
+    song_id = Column(Integer, index=True)
+    added_at = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(bind=engine)
 
 # ─── Pydantic Schemas ─────────────────────────────────────────────────────────
@@ -119,6 +144,25 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+class PlaylistCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+class PlaylistUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+class SongBase(BaseModel):
+    id: Optional[int] = None
+    title: str
+    artist: Optional[str] = None
+    image_url: Optional[str] = None
+    audio_url: Optional[str] = None
+    duration: Optional[str] = None
+
+class AddSongRequest(BaseModel):
+    song: SongBase
 
 class StartHistoryRequest(BaseModel):
     title: str
@@ -426,6 +470,189 @@ def get_milestones(user: UserModel = Depends(get_current_user_from_header), db: 
     milestones.append({"name": "Deep Healing", "achieved": has_booked > 0, "description": "Booked a 1-on-1 session"})
 
     return {"milestones": milestones}
+
+@app.get("/api/dashboard/all")
+def get_all_dashboard_data(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    """Single endpoint to fetch all dashboard data to significantly improve frontend loading speed."""
+    # 1. Summary details
+    sessions_completed = db.query(func.count(UserModuleHistoryModel.id)).filter(UserModuleHistoryModel.user_id == user.id, UserModuleHistoryModel.status == "completed").scalar() or 0
+    total_minutes = db.query(func.sum(UserModuleHistoryModel.duration_minutes)).filter(UserModuleHistoryModel.user_id == user.id).scalar() or 0
+    streak_count = db.query(func.count(UserModuleHistoryModel.id)).filter(UserModuleHistoryModel.user_id == user.id, UserModuleHistoryModel.created_at >= (datetime.utcnow() - timedelta(days=7))).scalar() or 0
+    score = min(100, 40 + (sessions_completed * 2) + (streak_count * 5))
+    
+    latest_mood = db.query(MoodLogModel).filter(MoodLogModel.user_id == user.id).order_by(desc(MoodLogModel.created_at)).first()
+    mood_str = latest_mood.mood if latest_mood else "Balanced"
+    
+    # 2. Activity (last 7 days counts)
+    weekly_counts = []
+    end_date = datetime.utcnow()
+    for i in range(6, -1, -1):
+        day = (end_date - timedelta(days=i)).date()
+        count = db.query(func.count(UserModuleHistoryModel.id)).filter(
+            UserModuleHistoryModel.user_id == user.id,
+            func.date(UserModuleHistoryModel.created_at) == day
+        ).scalar() or 0
+        weekly_counts.append(count)
+        
+    # 3. Recent Sessions
+    recent = db.query(UserModuleHistoryModel).filter(UserModuleHistoryModel.user_id == user.id).order_by(desc(UserModuleHistoryModel.created_at)).limit(5).all()
+    recent_formatted = []
+    for r in recent:
+        icon = "🎵" if r.category == "Soundscapes" else "✨" if r.category == "Meditation" else "🌬️"
+        recent_formatted.append({
+            "title": r.module_title,
+            "type": r.category,
+            "duration": f"{int(r.duration_minutes)} min" if r.duration_minutes > 0 else "Just started",
+            "date": r.created_at.strftime("%b %d"),
+            "icon": icon,
+            "color": "#86b973"
+        })
+        
+    # 4. Mood logs
+    moods = db.query(MoodLogModel).filter(MoodLogModel.user_id == user.id).order_by(desc(MoodLogModel.created_at)).limit(10).all()
+    moods_formatted = [{"mood": m.mood, "note": m.note, "date": m.created_at.strftime("%b %d, %I:%M %p")} for m in moods]
+    
+    # 5. Milestones
+    has_booked = db.query(func.count(BookingModel.id)).filter(BookingModel.user_id == user.id).scalar() or 0
+    milestones_formatted = [
+        {"name": "First Step", "achieved": sessions_completed >= 1, "description": "Completed your first session"},
+        {"name": "Consistency", "achieved": sessions_completed >= 5, "description": "Completed 5 sessions"},
+        {"name": "Dedication", "achieved": sessions_completed >= 10, "description": "Completed 10 sessions"},
+        {"name": "Deep Healing", "achieved": has_booked > 0, "description": "Booked a 1-on-1 session"}
+    ]
+    
+    return {
+        "summary": {
+            "sessionsCompleted": sessions_completed,
+            "minutesHealed": total_minutes,
+            "streak": streak_count,
+            "moodToday": mood_str,
+            "wellnessScore": score
+        },
+        "weeklyData": weekly_counts,
+        "recentSessions": recent_formatted,
+        "moodLogs": moods_formatted,
+        "milestones": milestones_formatted
+    }
+
+# ─── Playlist & Library APIs ──────────────────────────────────────────────────
+
+@app.post("/api/playlists")
+def create_playlist(payload: PlaylistCreate, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    db_playlist = PlaylistModel(user_id=user.id, name=payload.name, description=payload.description)
+    db.add(db_playlist)
+    db.commit()
+    db.refresh(db_playlist)
+    return {"status": "success", "playlist": db_playlist}
+
+@app.get("/api/playlists")
+def get_playlists(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    playlists = db.query(PlaylistModel).filter(PlaylistModel.user_id == user.id).all()
+    result = []
+    for p in playlists:
+        song_count = db.query(func.count(PlaylistSongModel.id)).filter(PlaylistSongModel.playlist_id == p.id).scalar()
+        result.append({
+            "id": p.id,
+            "name": p.name,
+            "description": p.description,
+            "created_at": p.created_at,
+            "song_count": song_count
+        })
+    return {"playlists": result}
+
+@app.get("/api/playlists/{playlist_id}")
+def get_playlist_details(playlist_id: int, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    playlist = db.query(PlaylistModel).filter(PlaylistModel.id == playlist_id, PlaylistModel.user_id == user.id).first()
+    if not playlist:
+        raise HTTPException(status_code=404, detail="Playlist not found")
+    
+    # Get songs
+    playlist_songs = db.query(PlaylistSongModel).filter(PlaylistSongModel.playlist_id == playlist.id).all()
+    songs = []
+    for ps in playlist_songs:
+        s = db.query(SongModel).filter(SongModel.id == ps.song_id).first()
+        if s:
+            songs.append({
+                "id": s.id,
+                "title": s.title,
+                "artist": s.artist,
+                "image_url": s.image_url,
+                "audio_url": s.audio_url,
+                "duration": s.duration,
+                "added_at": ps.added_at
+            })
+    return {
+        "id": playlist.id,
+        "name": playlist.name,
+        "description": playlist.description,
+        "created_at": playlist.created_at,
+        "songs": songs
+    }
+
+@app.post("/api/playlists/{playlist_id}/songs")
+def add_song_to_playlist(playlist_id: int, payload: AddSongRequest, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    playlist = db.query(PlaylistModel).filter(PlaylistModel.id == playlist_id, PlaylistModel.user_id == user.id).first()
+    if not playlist:
+        raise HTTPException(status_code=404, detail="Playlist not found")
+        
+    s_data = payload.song
+    # Find or Create Song based on ID or Audio URL
+    db_song = None
+    if s_data.id:
+        db_song = db.query(SongModel).filter(SongModel.id == s_data.id).first()
+    if not db_song and s_data.audio_url:
+        db_song = db.query(SongModel).filter(SongModel.audio_url == s_data.audio_url).first()
+        
+    if not db_song:
+        db_song = SongModel(
+            id=s_data.id if s_data.id else None,
+            title=s_data.title,
+            artist=s_data.artist,
+            image_url=s_data.image_url,
+            audio_url=s_data.audio_url,
+            duration=s_data.duration
+        )
+        try:
+            db.add(db_song)
+            db.commit()
+            db.refresh(db_song)
+        except Exception:
+            db.rollback()
+            db_song = db.query(SongModel).filter(SongModel.audio_url == s_data.audio_url).first()
+        
+    # Check if duplicate in playlist
+    exists = db.query(PlaylistSongModel).filter(PlaylistSongModel.playlist_id == playlist.id, PlaylistSongModel.song_id == db_song.id).first()
+    if exists:
+        return {"status": "success", "message": "Song already in playlist"}
+        
+    ps = PlaylistSongModel(playlist_id=playlist.id, song_id=db_song.id)
+    db.add(ps)
+    db.commit()
+    return {"status": "success", "message": "Song added to playlist"}
+
+@app.delete("/api/playlists/{playlist_id}/songs/{song_id}")
+def remove_song_from_playlist(playlist_id: int, song_id: int, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    playlist = db.query(PlaylistModel).filter(PlaylistModel.id == playlist_id, PlaylistModel.user_id == user.id).first()
+    if not playlist:
+        raise HTTPException(status_code=404, detail="Playlist not found")
+        
+    ps = db.query(PlaylistSongModel).filter(PlaylistSongModel.playlist_id == playlist.id, PlaylistSongModel.song_id == song_id).first()
+    if ps:
+        db.delete(ps)
+        db.commit()
+    return {"status": "success"}
+
+@app.delete("/api/playlists/{playlist_id}")
+def delete_playlist(playlist_id: int, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    playlist = db.query(PlaylistModel).filter(PlaylistModel.id == playlist_id, PlaylistModel.user_id == user.id).first()
+    if not playlist:
+        raise HTTPException(status_code=404, detail="Playlist not found")
+        
+    # Delete related mappings
+    db.query(PlaylistSongModel).filter(PlaylistSongModel.playlist_id == playlist.id).delete()
+    db.delete(playlist)
+    db.commit()
+    return {"status": "success"}
 
 if __name__ == "__main__":
     import uvicorn

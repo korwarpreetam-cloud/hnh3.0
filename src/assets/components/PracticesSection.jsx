@@ -1,22 +1,26 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 
 const PracticesSection = () => {
     const cards = [
         {
-            title: "Healing Library",
+            title: "Modules",
             description: "High-fidelity audio visualizers with categories organized by Life Challenge. Add tracks to your daily ritual.",
-            position: "left"
+            position: "left",
+            link: "/modules"
         },
         {
-            title: "Remote Healing",
-            description: "Secure video rooms for Reiki sessions. Integrated payments and practitioner cards with verified ratings.",
-            position: "right"
+            title: "Sessions",
+            description: "Secure video rooms for Healing sessions. Integrated payments and practitioner cards with verified ratings.",
+            position: "right",
+            link: "/sessions"
         },
         {
-            title: "Growth Tracker",
-            description: "Track 'Minutes Healed' and 'Mood Shifts'. Private journaling integration to process post-session thoughts effectively.",
-            position: "left"
+            title: "Chatbot",
+            description: "Talk to our AI to process post-session thoughts effectively, track mood shifts, and guide you towards wellness.",
+            position: "left",
+            link: "/#chatbot"
         }
     ];
 
@@ -86,21 +90,28 @@ const PracticesSection = () => {
                                 delay: 0.2
                             }}
                             viewport={{ once: true, amount: 0.3 }}
-                            className={`max-w-md bg-white/60 backdrop-blur-sm border border-[#2c2c2c]/10 rounded-3xl p-8 shadow-lg ${card.position === 'left'
+                            className={`max-w-md bg-white/60 backdrop-blur-sm border border-[#2c2c2c]/10 rounded-3xl p-8 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 ${card.position === 'left'
                                 ? 'ml-0 md:ml-20'
                                 : 'ml-auto mr-0 md:mr-20'
                                 }`}
                         >
-                            <h3 className="font-playfair text-[#2c2c2c] text-3xl md:text-4xl font-bold mb-4">
-                                {card.title}
-                            </h3>
-                            <p className="text-[#2c2c2c]/80 text-base leading-relaxed mb-6 font-inter">
-                                {card.description}
-                            </p>
-                            {/* Image placeholder */}
-                            <div className="w-full h-48 bg-[#e8e3d6] rounded-2xl overflow-hidden flex items-center justify-center">
-                                <span className="text-[#2c2c2c]/50 text-sm">Image: {card.title}</span>
-                            </div>
+                            <Link to={card.link} className="block w-full h-full group">
+                                <div className="flex justify-between items-start mb-4">
+                                    <h3 className="font-playfair text-[#2c2c2c] text-3xl md:text-4xl font-bold group-hover:text-[#86b973] transition-colors">
+                                        {card.title}
+                                    </h3>
+                                    <div className="w-10 h-10 rounded-full border border-[#2c2c2c]/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all -translate-y-2 group-hover:translate-y-0 group-hover:bg-[#86b973] group-hover:text-white group-hover:border-transparent shrink-0">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                                    </div>
+                                </div>
+                                <p className="text-[#2c2c2c]/80 text-base leading-relaxed mb-6 font-inter group-hover:text-[#2c2c2c] transition-colors">
+                                    {card.description}
+                                </p>
+                                {/* Image placeholder */}
+                                <div className="w-full h-48 bg-[#e8e3d6]/60 rounded-2xl overflow-hidden flex items-center justify-center group-hover:shadow-[inset_0_4px_20px_rgba(0,0,0,0.05)] transition-all">
+                                    <span className="text-[#2c2c2c]/50 text-sm font-bold uppercase tracking-widest">{card.title} Preview</span>
+                                </div>
+                            </Link>
                         </motion.div>
 
                         {/* Circle indicator on the line */}
