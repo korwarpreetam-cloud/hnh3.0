@@ -1,4 +1,5 @@
 import { motion, useScroll, useTransform } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import AnimatedButton from './AnimatedButton';
 
 const HeroV2 = () => {
@@ -88,12 +89,16 @@ const HeroV2 = () => {
                         custom={3}
                         className="flex gap-4"
                     >
-                        <AnimatedButton variant="primary" className="px-8 py-4 !bg-[#d65a31] !text-white border-transparent hover:!bg-[#c04e28]">
-                            BOOK A SESSION
-                        </AnimatedButton>
-                        <AnimatedButton variant="outline" className="px-8 py-4 border-[#2c2c2c]/20 !text-[#2c2c2c] hover:border-[#d65a31] hover:text-[#d65a31]">
-                            VIEW MODULES
-                        </AnimatedButton>
+                        <Link to="/sessions">
+                            <AnimatedButton variant="primary" className="px-8 py-4 !bg-[#d65a31] !text-white border-transparent hover:!bg-[#c04e28]">
+                                BOOK A SESSION
+                            </AnimatedButton>
+                        </Link>
+                        <Link to="/modules">
+                            <AnimatedButton variant="outline" className="px-8 py-4 border-[#2c2c2c]/20 !text-[#2c2c2c] hover:border-[#d65a31] hover:text-[#d65a31]">
+                                VIEW MODULES
+                            </AnimatedButton>
+                        </Link>
                     </motion.div>
                 </div>
             </div>
@@ -124,9 +129,11 @@ const HeroV2 = () => {
                     <p className="text-[#2c2c2c]/70 text-sm md:text-base font-medium mb-6 leading-relaxed">
                         A digital sanctuary dedicated to helping individuals find their resonance, restore their rhythm, and rediscover their inner silence.
                     </p>
-                    <AnimatedButton variant="outline" className="px-6 py-2 border-[#2c2c2c]/20 !text-[#2c2c2c] hover:border-[#d65a31] hover:!text-[#d65a31]">
-                        ABOUT SANCTUARY
-                    </AnimatedButton>
+                    <a href="#about">
+                        <AnimatedButton variant="outline" className="px-6 py-2 border-[#2c2c2c]/20 !text-[#2c2c2c] hover:border-[#d65a31] hover:!text-[#d65a31]">
+                            ABOUT SANCTUARY
+                        </AnimatedButton>
+                    </a>
                 </motion.div>
             </div>
 

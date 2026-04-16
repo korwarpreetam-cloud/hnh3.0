@@ -1,5 +1,5 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import HeaderV2 from './assets/components/HeaderV2';
 import Footer from './assets/components/Footer';
@@ -10,6 +10,7 @@ const AboutSection = lazy(() => import('./assets/components/AboutSection'));
 const HealingStories = lazy(() => import('./assets/components/HealingStories'));
 const PracticesSection = lazy(() => import('./assets/components/PracticesSection'));
 const ModulesSection = lazy(() => import('./assets/components/ModulesSection'));
+const SessionsSection = lazy(() => import('./assets/components/SessionsSection'));
 const Login = lazy(() => import('./assets/components/Login'));
 const ProfileDashboard = lazy(() => import('./assets/components/ProfileDashboard'));
 
@@ -23,6 +24,11 @@ const PageWrapper = ({ children }) => (
         {children}
     </motion.div>
 );
+
+const ProtectedRoute = ({ children }) => {
+    const token = localStorage.getItem('hnh_token');
+    return token ? children : <Navigate to="/login" replace />;
+};
 
 const LoadingScreen = () => (
     <div className="fixed inset-0 bg-[#f5f0e6] flex items-center justify-center z-[100]">
@@ -54,6 +60,13 @@ function App() {
 
     const isLoginPage = pathname === '/login';
 
+    useEffect(() => {
+        // Initialize simple guest token
+        if (!localStorage.getItem('hnh_guest_token')) {
+            localStorage.setItem('hnh_guest_token', 'guest_' + Math.random().toString(36).substr(2, 9));
+        }
+    }, []);
+
     return (
         <div className="w-full min-h-screen bg-[#f5f0e6] overflow-x-hidden flex flex-col relative">
             {!isLoginPage && <HeaderV2 />}
@@ -75,15 +88,22 @@ function App() {
                                 <ModulesSection />
                             </PageWrapper>
                         } />
+                        <Route path="/sessions" element={
+                            <PageWrapper>
+                                <SessionsSection />
+                            </PageWrapper>
+                        } />
                         <Route path="/login" element={
                             <PageWrapper>
                                 <Login />
                             </PageWrapper>
                         } />
                         <Route path="/profile" element={
-                            <PageWrapper>
-                                <ProfileDashboard />
-                            </PageWrapper>
+                            <ProtectedRoute>
+                                <PageWrapper>
+                                    <ProfileDashboard />
+                                </PageWrapper>
+                            </ProtectedRoute>
                         } />
                     </Routes>
                 </AnimatePresence>

@@ -17,12 +17,13 @@ const HeaderV2 = ({ isDark }) => {
         setIsLoggedIn(!!token);
     }, [location.pathname]);
 
-    const baseNavItems = ['HOME', 'ABOUT', 'MODULES', 'SESSIONS', 'PRACTICES'];
+    const baseNavItems = ['HOME', 'ABOUT', 'MODULES', 'SESSIONS'];
     const navItems = isLoggedIn ? [...baseNavItems, 'PROFILE'] : baseNavItems;
 
     const getNavLink = (item) => {
         if (item === 'HOME') return '/';
         if (item === 'MODULES') return '/modules';
+        if (item === 'SESSIONS') return '/sessions';
         if (item === 'PROFILE') return '/profile';
         return `/#${item.toLowerCase()}`;
     };
@@ -30,11 +31,12 @@ const HeaderV2 = ({ isDark }) => {
     return (
         <header className="absolute top-0 left-0 z-50 w-full px-12 md:px-20 py-10 flex justify-between items-center bg-transparent">
             {/* Logo/Brand */}
-            <Link to="/" className="flex items-center gap-3 scale-125 origin-left cursor-pointer">
-                <div className={`w-10 h-10 ${logoBg} rounded-md flex items-center justify-center backdrop-blur-sm border ${borderColor} transition-colors duration-500`}>
-                    <span className={`${textColor} font-bold text-xl`}>H</span>
-                </div>
-                <h2 className={`font-playfair text-2xl font-bold ${textColor} tracking-tight transition-colors duration-500`}>Hear n Heal</h2>
+            <Link to="/" className="flex items-center scale-[1.35] origin-left cursor-pointer">
+                <img 
+                    src="/logo.png" 
+                    alt="Hear n Heal Logo" 
+                    className="h-16 w-auto object-contain mix-blend-multiply drop-shadow-sm transition-transform duration-500 hover:scale-105" 
+                />
             </Link>
 
             {/* Navigation Pill */}

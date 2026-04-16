@@ -52,11 +52,11 @@ const USER_DATA = {
     weeklyData: [3, 0, 2, 4, 1, 3, 2],
     weeklyMood: [70, 40, 80, 90, 60, 85, 78],
     recentSessions: [
-        { title: "Deep Sleep Soundscape", type: "Sleep", duration: "45 min", date: "Today", icon: "🌙", color: "#a78bfa" },
-        { title: "Anxiety Relief Breathing", type: "Anxiety", duration: "20 min", date: "Yesterday", icon: "🌬️", color: "#60a5fa" },
-        { title: "Morning Energy Boost", type: "Energy", duration: "15 min", date: "Apr 13", icon: "☀️", color: "#facc15" },
-        { title: "Reiki Healing Session", type: "Remote", duration: "60 min", date: "Apr 12", icon: "✨", color: "#f8b4c9" },
-        { title: "Stress Release Music", type: "Stress", duration: "30 min", date: "Apr 11", icon: "🎵", color: "#86b973" },
+        { title: "Sound Healing", type: "Soundscapes", duration: "20 min", date: "Today", icon: "🎵", color: "#a78bfa" },
+        { title: "Mindful Breathing", type: "Breathwork", duration: "15 min", date: "Yesterday", icon: "🌬️", color: "#60a5fa" },
+        { title: "Energy Alignment", type: "Meditation", duration: "30 min", date: "Apr 13", icon: "✨", color: "#facc15" },
+        { title: "Private Sound Healing", type: "Online Session", duration: "60 min", date: "Apr 12", icon: "💻", color: "#f8b4c9" },
+        { title: "Ambient River Station", type: "Soundscapes", duration: "Live", date: "Apr 11", icon: "🌊", color: "#86b973" },
     ],
     milestones: [
         { title: "First Session", desc: "Completed your first healing", icon: "🌱", done: true },
@@ -299,22 +299,146 @@ const ProfileDashboard = () => {
         return stored ? JSON.parse(stored) : DEFAULT_MOOD_LOG;
     });
 
-    // Check if logged in
+    const [isEditingProfile, setIsEditingProfile] = useState(false);
+    const [editedName, setEditedName] = useState("");
+    const [recentSessions, setRecentSessions] = useState(USER_DATA.recentSessions);
+    const [milestones, setMilestones] = useState(USER_DATA.milestones);
+    const [stats, setStats] = useState({ 
+        sessions: USER_DATA.sessions, 
+        minutes: USER_DATA.minutes, 
+        streak: USER_DATA.streak,
+        mood: USER_DATA.mood,
+        score: USER_DATA.wellnessScore
+    });
+
+    // Check if logged in and load profile data
     const [user, setUser] = useState(null);
     useEffect(() => {
         const token = localStorage.getItem('hnh_token');
         const storedUser = localStorage.getItem('hnh_user');
+        const profileDetails = localStorage.getItem('hnh_profile_details');
+        
         if (!token || !storedUser) {
             navigate('/login');
             return;
         }
-        setUser(JSON.parse(storedUser));
+        
+        const parsedUser = JSON.parse(storedUser);
+        if (profileDetails) {
+            parsedUser.name = JSON.parse(profileDetails).name || parsedUser.name;
+        }
+        
+        setUser(parsedUser);
+        setEditedName(parsedUser.name || USER_DATA.name);
+        
+        // Load dynamically tracked sessions via API or Fallback
+        const fetchDashboardData = async () => {
+            if (!token) return;
+            try {
+                const headers = { 'Authorization': `Bearer ${token}` };
+                
+                // Fetch summary
+                const sumRes = await fetch('http://localhost:8000/api/dashboard/summary', { headers });
+                if (sumRes.ok) {
+                    const data = await sumRes.json();
+                    setStats(prev => ({ 
+                        ...prev, 
+                        sessions: data.sessionsCompleted, 
+                        minutes: data.minutesHealed, 
+                        streak: data.streak,
+                        mood: data.moodToday,
+                        score: data.wellnessScore
+                    }));
+                }
+
+                // Fetch activity chart data
+                const actRes = await fetch('http://localhost:8000/api/dashboard/weekly-activity', { headers });
+                if (actRes.ok) {
+                    const data = await actRes.json();
+                    USER_DATA.weeklyData = data.weeklyData || USER_DATA.weeklyData;
+                }
+                
+                // Fetch recent
+                const recRes = await fetch('http://localhost:8000/api/dashboard/recent-sessions', { headers });
+                if (recRes.ok) {
+                    const data = await recRes.json();
+                    if(data.sessions.length > 0) setRecentSessions(data.sessions);
+                }
+                
+                // Fetch mood logs
+                const moodRes = await fetch('http://localhost:8000/api/dashboard/mood-logs', { headers });
+                if (moodRes.ok) {
+                    const data = await moodRes.json();
+                    if(data.logs.length > 0) {
+                        const formattedLogs = data.logs.map(m => ({ mood: m.mood, note: m.note, date: m.date }));
+                        setMoodLog(formattedLogs);
+                    }
+                }
+                
+                // Fetch milestones
+                const mileRes = await fetch('http://localhost:8000/api/dashboard/milestones', { headers });
+                if (mileRes.ok) {
+                    const data = await mileRes.json();
+                    if(data.milestones && data.milestones.length > 0) {
+                        // Map backend format to UI format
+                        const formattedMilestones = data.milestones.map(m => ({
+                            title: m.name,
+                            desc: m.description,
+                            done: m.achieved,
+                            icon: m.achieved ? "⭐" : "🌱"
+                        }));
+                        setMilestones(formattedMilestones);
+                    }
+                }
+            } catch (e) {
+                console.error("API error, falling back to local", e);
+                // Fallback to local storage logic
+                const historyJson = localStorage.getItem('hnh_session_history');
+                if (historyJson) {
+                    try {
+                        const history = JSON.parse(historyJson);
+                        if (history && history.length > 0) {
+                            setRecentSessions(history);
+                            const totalMins = history.reduce((acc, curr) => {
+                                const str = curr.duration || "20";
+                                const minMatch = str.match(/\d+/);
+                                return acc + (minMatch ? parseInt(minMatch[0]) : 20);
+                            }, 0);
+                            setStats(prev => ({ ...prev, sessions: history.length, minutes: totalMins }));
+                        }
+                    } catch (e) {
+                        console.error("Could not parse history", e);
+                    }
+                }
+            }
+        };
+        
+        fetchDashboardData();
     }, [navigate]);
 
-    const handleMoodSave = (entry) => {
+    const handleSaveProfile = () => {
+        const updatedUser = { ...user, name: editedName };
+        setUser(updatedUser);
+        localStorage.setItem('hnh_profile_details', JSON.stringify({ name: editedName }));
+        setIsEditingProfile(false);
+    };
+
+    const handleMoodSave = async (entry) => {
         const updated = [entry, ...moodLog];
         setMoodLog(updated);
         localStorage.setItem('hnh_mood_log', JSON.stringify(updated));
+
+        // Sync with API
+        const token = localStorage.getItem('hnh_token');
+        if (token) {
+            try {
+                await fetch('http://localhost:8000/api/history/mood', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ mood: entry.mood, note: entry.note })
+                });
+            } catch(e) { console.error("Mood API failed", e); }
+        }
     };
 
     const handleLogout = () => {
@@ -324,12 +448,12 @@ const ProfileDashboard = () => {
     };
 
     const displayName = user?.name || USER_DATA.name;
-    const displayInitials = displayName.split(' ').map(n => n[0]).join('').toUpperCase();
+    const displayInitials = displayName.split(' ').map(n => n?.[0]).join('').substring(0, 2).toUpperCase() || 'U';
 
     // Animated counters
-    const [sessions, sessRef] = useAnimatedCounter(USER_DATA.sessions);
-    const [minutes, minRef] = useAnimatedCounter(USER_DATA.minutes);
-    const [streak, strRef] = useAnimatedCounter(USER_DATA.streak);
+    const [sessions, sessRef] = useAnimatedCounter(stats.sessions);
+    const [minutes, minRef] = useAnimatedCounter(stats.minutes);
+    const [streak, strRef] = useAnimatedCounter(stats.streak);
 
     return (
         <div className="min-h-screen w-full bg-[#f5f0e6] overflow-x-hidden">
@@ -365,7 +489,21 @@ const ProfileDashboard = () => {
 
                     {/* Info */}
                     <div className="flex-1 text-center md:text-left">
-                        <h1 className="text-3xl md:text-4xl font-playfair font-bold text-[#2c2c2c] mb-1">{displayName}</h1>
+                        {isEditingProfile ? (
+                            <div className="flex items-center gap-3 mb-2 justify-center md:justify-start">
+                                <input 
+                                    type="text" 
+                                    value={editedName} 
+                                    onChange={(e) => setEditedName(e.target.value)}
+                                    className="font-playfair text-2xl md:text-3xl font-bold text-[#2c2c2c] border-b-2 border-[#86b973] bg-transparent outline-none pb-1"
+                                    autoFocus
+                                />
+                                <button onClick={handleSaveProfile} className="text-[10px] font-bold bg-[#86b973] text-white px-3 py-1.5 rounded-md tracking-wider">SAVE</button>
+                                <button onClick={() => setIsEditingProfile(false)} className="text-[10px] font-bold border border-[#2c2c2c]/20 text-[#2c2c2c]/60 px-3 py-1.5 rounded-md tracking-wider hover:bg-black/5">CANCEL</button>
+                            </div>
+                        ) : (
+                            <h1 className="text-3xl md:text-4xl font-playfair font-bold text-[#2c2c2c] mb-1">{displayName}</h1>
+                        )}
                         <p className="text-[#2c2c2c]/50 font-inter text-sm mb-1">{USER_DATA.role}</p>
                         <p className="text-[10px] font-bold text-[#2c2c2c]/30 uppercase tracking-[0.2em] mb-4">Member since {USER_DATA.joined}</p>
                         <div className="flex gap-2 justify-center md:justify-start flex-wrap">
@@ -382,6 +520,7 @@ const ProfileDashboard = () => {
                         <motion.button
                             whileHover={{ scale: 1.03 }}
                             whileTap={{ scale: 0.97 }}
+                            onClick={() => setIsEditingProfile(true)}
                             className="px-6 py-3 rounded-xl bg-[#2c2c2c] text-white text-[11px] font-bold uppercase tracking-[0.15em] flex items-center gap-2 shadow-lg hover:shadow-xl transition-all duration-300"
                         >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -431,7 +570,7 @@ const ProfileDashboard = () => {
                     <div ref={strRef} className="flex-1 min-w-[200px]">
                         <StatCard icon="⚡" value={streak} label="Day Streak 🔥" trend="Personal best!" color="#d65a31" delay={0.2} />
                     </div>
-                    <StatCard icon="😌" value={USER_DATA.mood} label="Mood Today" trend="vs Stressed yesterday" color="#86b973" delay={0.3} />
+                    <StatCard icon="😌" value={stats.mood} label="Mood Today" trend="vs past trends" color="#86b973" delay={0.3} />
                 </div>
             </section>
 
@@ -465,7 +604,7 @@ const ProfileDashboard = () => {
                         className="bg-white rounded-2xl p-6 shadow-md border border-black/5 flex flex-col items-center justify-center"
                     >
                         <h3 className="font-playfair font-bold text-lg text-[#2c2c2c] mb-4 self-start">Wellness Score</h3>
-                        <WellnessRing score={USER_DATA.wellnessScore} moodBalance={USER_DATA.moodBalance} />
+                        <WellnessRing score={stats.score} moodBalance={USER_DATA.moodBalance} />
                     </motion.div>
 
                     {/* Milestones */}
@@ -478,7 +617,7 @@ const ProfileDashboard = () => {
                     >
                         <h3 className="font-playfair font-bold text-lg text-[#2c2c2c] mb-4">Journey Milestones</h3>
                         <div className="flex flex-col gap-3">
-                            {USER_DATA.milestones.map((m, i) => (
+                            {milestones.map((m, i) => (
                                 <motion.div
                                     key={m.title}
                                     initial={{ opacity: 0, x: -10 }}
@@ -534,9 +673,9 @@ const ProfileDashboard = () => {
                             <span className="text-[10px] font-bold text-[#86b973] uppercase tracking-wider cursor-pointer hover:text-[#2c2c2c] transition-colors">See All →</span>
                         </div>
                         <div className="flex flex-col gap-2">
-                            {USER_DATA.recentSessions.map((s, i) => (
+                            {recentSessions.map((s, i) => (
                                 <motion.div
-                                    key={s.title}
+                                    key={s.title + i}
                                     initial={{ opacity: 0, x: -10 }}
                                     whileInView={{ opacity: 1, x: 0 }}
                                     viewport={{ once: true }}

@@ -1,20 +1,18 @@
 """
-Hear n Heal — FastAPI Authentication Backend
-=============================================
-Provides user registration and login with JWT tokens.
-Uses SQLite for persistence and bcrypt for password hashing.
+Hear n Heal — Advanced Personalized FastAPI Backend
+Provides auth, deep tracking, personalization, favorites and dashboard APIs.
 """
 
 import os
 import hashlib
 import secrets
-from datetime import datetime, timedelta
-from typing import Optional
+from datetime import datetime, timedelta, date
+from typing import List, Optional, Dict
 
-from fastapi import FastAPI, HTTPException, Depends, status
+from fastapi import FastAPI, HTTPException, Depends, status, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
-from sqlalchemy import create_engine, Column, Integer, String, DateTime
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, func, desc, Boolean, Float
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 from jose import JWTError, jwt
@@ -30,22 +28,72 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
-
+# ─── SQLAlchemy Models ────────────────────────────────────────────────────────
 class UserModel(Base):
-    """SQLAlchemy User model."""
     __tablename__ = "users"
-
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     name = Column(String, nullable=False)
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+    avatar_url = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+class UserModuleHistoryModel(Base):
+    __tablename__ = "user_module_history"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, index=True)
+    module_title = Column(String)
+    category = Column(String)
+    duration_minutes = Column(Float, default=0.0)
+    progress_percent = Column(Float, default=0.0)
+    mood_before = Column(String, nullable=True)
+    mood_after = Column(String, nullable=True)
+    status = Column(String, default="started") # started, completed
+    created_at = Column(DateTime, default=datetime.utcnow)
+    completed_at = Column(DateTime, nullable=True)
 
-# Create tables
+class FavoriteModel(Base):
+    __tablename__ = "favorites"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, index=True)
+    module_title = Column(String)
+    category = Column(String)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class MoodLogModel(Base):
+    __tablename__ = "mood_logs"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, index=True)
+    mood = Column(String)
+    note = Column(String)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class BookingModel(Base):
+    __tablename__ = "bookings"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, index=True)
+    session_type = Column(String)
+    booking_date = Column(DateTime)
+    status = Column(String, default="pending")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class UserPreferenceModel(Base):
+    __tablename__ = "user_preferences"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, unique=True, index=True)
+    primary_goal = Column(String, nullable=True)
+    preferred_category = Column(String, nullable=True)
+
+class GuestUsageModel(Base):
+    __tablename__ = "guest_usage"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    guest_token = Column(String, index=True)
+    credits_used = Column(Integer, default=0)
+    minutes_used = Column(Float, default=0.0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_active = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(bind=engine)
-
-# ─── Password Hashing (SHA-256 with salt) ─────────────────────────────────────
 
 # ─── Pydantic Schemas ─────────────────────────────────────────────────────────
 
@@ -54,54 +102,77 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
 
-
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
-
 
 class UserResponse(BaseModel):
     id: int
     name: str
     email: str
     created_at: Optional[str] = None
-
+    
     class Config:
         from_attributes = True
-
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
 
+class StartHistoryRequest(BaseModel):
+    title: str
+    category: str
+    mood_before: Optional[str] = None
 
-# ─── Helpers ──────────────────────────────────────────────────────────────────
+class CompleteHistoryRequest(BaseModel):
+    history_id: int
+    duration_minutes: float
+    progress_percent: float
+    mood_after: Optional[str] = None
+
+class FavoriteRequest(BaseModel):
+    title: str
+    category: str
+    is_favorite: bool
+
+class TrackMoodRequest(BaseModel):
+    mood: str
+    note: str
+
+class GuestPlayRequest(BaseModel):
+    guest_token: str
+    duration_predicted: float
+
+class ProfileUpdateRequest(BaseModel):
+    name: str
+    avatar_url: Optional[str] = None
+    wellness_goals: Optional[str] = None
+
+# ─── Config for Guests ────────────────────────────────────────────────────────
+MAX_GUEST_CREDITS = 3
+MAX_GUEST_MINUTES = 15.0
+
+# ─── Auth Helpers ─────────────────────────────────────────────────────────────
 
 def get_db():
-    """Dependency to get a database session."""
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
 
-
 def hash_password(password: str) -> str:
-    """Hash a password with a random salt using SHA-256."""
     salt = secrets.token_hex(16)
     pw_hash = hashlib.sha256((salt + password).encode()).hexdigest()
     return f"{salt}${pw_hash}"
 
-
 def verify_password(plain: str, hashed: str) -> bool:
-    """Verify a password against its hash."""
     try:
         salt, pw_hash = hashed.split('$', 1)
         return hashlib.sha256((salt + plain).encode()).hexdigest() == pw_hash
-    except (ValueError, AttributeError):
+    except:
         return False
-
 
 def create_access_token(data: dict, expires_delta: timedelta = None) -> str:
     to_encode = data.copy()
@@ -109,121 +180,252 @@ def create_access_token(data: dict, expires_delta: timedelta = None) -> str:
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
-
-def get_user_by_email(db: Session, email: str) -> Optional[UserModel]:
-    return db.query(UserModel).filter(UserModel.email == email).first()
-
+def get_current_user_from_header(authorization: str = Header(None), db: Session = Depends(get_db)) -> UserModel:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing token")
+    token = authorization.split(" ")[1]
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("sub")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    user = db.query(UserModel).filter(UserModel.id == int(user_id)).first()
+    if not user:
+         raise HTTPException(status_code=404, detail="User not found")
+    return user
 
 # ─── FastAPI App ──────────────────────────────────────────────────────────────
 
-app = FastAPI(
-    title="Hear n Heal Auth API",
-    description="Authentication backend for Hear n Heal",
-    version="1.0.0",
-)
+app = FastAPI(title="Hear n Heal Advanced API")
 
-# CORS — allow frontend dev server
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-
-# ─── Routes ───────────────────────────────────────────────────────────────────
-
-@app.get("/")
-def root():
-    """Health check."""
-    return {"status": "ok", "service": "Hear n Heal Auth API", "version": "1.0.0"}
-
+# ─── API: Auth ───────────────────────────────────────────────────────────────
 
 @app.post("/api/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(req: RegisterRequest, db: Session = Depends(get_db)):
-    """Create a new user account."""
-    # Validate
-    if len(req.password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
-    if len(req.name.strip()) < 2:
-        raise HTTPException(status_code=400, detail="Name must be at least 2 characters")
-
-    # Check if email exists
-    existing = get_user_by_email(db, req.email)
-    if existing:
-        raise HTTPException(status_code=409, detail="An account with this email already exists")
-
-    # Create user
-    user = UserModel(
-        name=req.name.strip(),
-        email=req.email.lower().strip(),
-        hashed_password=hash_password(req.password),
-    )
+    if db.query(UserModel).filter(UserModel.email == req.email.lower()).first():
+        raise HTTPException(status_code=409, detail="Email already exists")
+    user = UserModel(name=req.name.strip(), email=req.email.lower().strip(), hashed_password=hash_password(req.password))
     db.add(user)
     db.commit()
     db.refresh(user)
-
-    # Generate token
     token = create_access_token({"sub": str(user.id), "email": user.email})
-
-    return TokenResponse(
-        access_token=token,
-        user=UserResponse(
-            id=user.id,
-            name=user.name,
-            email=user.email,
-            created_at=user.created_at.strftime("%B %Y") if user.created_at else None,
-        ),
-    )
-
+    return TokenResponse(access_token=token, user=UserResponse(id=user.id, name=user.name, email=user.email, created_at=str(user.created_at)))
 
 @app.post("/api/login", response_model=TokenResponse)
 def login(req: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate an existing user."""
-    user = get_user_by_email(db, req.email.lower().strip())
+    user = db.query(UserModel).filter(UserModel.email == req.email.lower()).first()
     if not user or not verify_password(req.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
-
     token = create_access_token({"sub": str(user.id), "email": user.email})
-
-    return TokenResponse(
-        access_token=token,
-        user=UserResponse(
-            id=user.id,
-            name=user.name,
-            email=user.email,
-            created_at=user.created_at.strftime("%B %Y") if user.created_at else None,
-        ),
-    )
-
+    return TokenResponse(access_token=token, user=UserResponse(id=user.id, name=user.name, email=user.email, created_at=str(user.created_at)))
 
 @app.get("/api/me", response_model=UserResponse)
-def get_current_user(token: str, db: Session = Depends(get_db)):
-    """Get the current user from a token (pass as query param ?token=...)."""
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(status_code=401, detail="Invalid token")
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+def get_me(user: UserModel = Depends(get_current_user_from_header)):
+    return UserResponse(id=user.id, name=user.name, email=user.email, created_at=str(user.created_at))
 
-    user = db.query(UserModel).filter(UserModel.id == int(user_id)).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+@app.put("/api/profile")
+def update_profile(req: ProfileUpdateRequest, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    user.name = req.name
+    if req.avatar_url is not None:
+        user.avatar_url = req.avatar_url
+    
+    prefs = db.query(UserPreferenceModel).filter(UserPreferenceModel.user_id == user.id).first()
+    if not prefs:
+        prefs = UserPreferenceModel(user_id=user.id)
+        db.add(prefs)
+    if req.wellness_goals is not None:
+        prefs.primary_goal = req.wellness_goals
+        
+    db.commit()
+    return {"status": "success"}
 
-    return UserResponse(
-        id=user.id,
-        name=user.name,
-        email=user.email,
-        created_at=user.created_at.strftime("%B %Y") if user.created_at else None,
+# ─── API: Tracking & History ──────────────────────────────────────────────────
+
+@app.post("/api/guest/check-access")
+def check_guest_access(req: GuestPlayRequest, db: Session = Depends(get_db)):
+    guest = db.query(GuestUsageModel).filter(GuestUsageModel.guest_token == req.guest_token).first()
+    if not guest:
+        guest = GuestUsageModel(guest_token=req.guest_token)
+        db.add(guest)
+        db.commit()
+        db.refresh(guest)
+        
+    if guest.credits_used >= MAX_GUEST_CREDITS:
+        raise HTTPException(status_code=403, detail="GUEST_LIMIT_REACHED")
+    if guest.minutes_used >= MAX_GUEST_MINUTES:
+        raise HTTPException(status_code=403, detail="GUEST_TIME_REACHED")
+        
+    guest.credits_used += 1
+    guest.minutes_used += req.duration_predicted
+    guest.last_active = datetime.utcnow()
+    db.commit()
+    
+    return {
+        "status": "approved",
+        "credits_remaining": MAX_GUEST_CREDITS - guest.credits_used,
+        "minutes_remaining": MAX_GUEST_MINUTES - guest.minutes_used
+    }
+
+@app.post("/api/history/start")
+def start_history(req: StartHistoryRequest, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    history = UserModuleHistoryModel(
+        user_id=user.id, 
+        module_title=req.title, 
+        category=req.category,
+        mood_before=req.mood_before,
+        status="started"
     )
+    db.add(history)
+    db.commit()
+    db.refresh(history)
+    return {"status": "started", "history_id": history.id}
 
+@app.post("/api/history/complete")
+def complete_history(req: CompleteHistoryRequest, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    history = db.query(UserModuleHistoryModel).filter(UserModuleHistoryModel.id == req.history_id, UserModuleHistoryModel.user_id == user.id).first()
+    if not history:
+        raise HTTPException(status_code=404, detail="History not found")
+    
+    history.status = "completed"
+    history.duration_minutes = req.duration_minutes
+    history.progress_percent = req.progress_percent
+    history.mood_after = req.mood_after
+    history.completed_at = datetime.utcnow()
+    db.commit()
+    return {"status": "completed"}
 
-# ─── Flask-compatible endpoint (bonus) ───────────────────────────────────────
-# If you also want a Flask server, you can import the logic above into a Flask app.
-# For now, FastAPI handles everything with high performance.
+@app.post("/api/history/favorite")
+def toggle_favorite(req: FavoriteRequest, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    existing = db.query(FavoriteModel).filter(FavoriteModel.user_id == user.id, FavoriteModel.module_title == req.title).first()
+    if req.is_favorite and not existing:
+        fav = FavoriteModel(user_id=user.id, module_title=req.title, category=req.category)
+        db.add(fav)
+    elif not req.is_favorite and existing:
+        db.delete(existing)
+    db.commit()
+    return {"status": "success"}
+
+@app.post("/api/history/mood")
+def track_mood(req: TrackMoodRequest, user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    mood = MoodLogModel(user_id=user.id, mood=req.mood, note=req.note)
+    db.add(mood)
+    db.commit()
+    return {"status": "success"}
+
+@app.get("/api/dashboard/summary")
+def get_dashboard_summary(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    total_sessions = db.query(func.count(UserModuleHistoryModel.id)).filter(UserModuleHistoryModel.user_id == user.id, UserModuleHistoryModel.status == "completed").scalar() or 0
+    total_mins = db.query(func.sum(UserModuleHistoryModel.duration_minutes)).filter(UserModuleHistoryModel.user_id == user.id, UserModuleHistoryModel.status == "completed").scalar() or 0
+    latest_mood = db.query(MoodLogModel).filter(MoodLogModel.user_id == user.id).order_by(desc(MoodLogModel.created_at)).first()
+    
+    # Calculate streak
+    activities = db.query(UserModuleHistoryModel.created_at).filter(UserModuleHistoryModel.user_id == user.id).order_by(desc(UserModuleHistoryModel.created_at)).all()
+    streak = 0
+    if activities:
+        current_date = datetime.utcnow().date()
+        unique_dates = sorted(list(set([a[0].date() for a in activities])), reverse=True)
+        for act_date in unique_dates:
+            if current_date - act_date <= timedelta(days=1):
+                streak += 1
+                current_date = act_date
+            else:
+                break
+
+    return {
+        "sessionsCompleted": total_sessions,
+        "minutesHealed": int(total_mins),
+        "streak": streak,
+        "moodToday": latest_mood.mood if latest_mood else "Not logged",
+        "wellnessScore": min(100, 50 + total_sessions * 2)
+    }
+
+@app.get("/api/dashboard/weekly-activity")
+def get_dashboard_activity(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    today = datetime.utcnow().date()
+    counts = []
+    for i in range(6, -1, -1):
+        day = today - timedelta(days=i)
+        count = db.query(func.count(UserModuleHistoryModel.id)).filter(
+            UserModuleHistoryModel.user_id == user.id,
+            func.date(UserModuleHistoryModel.created_at) == day
+        ).scalar() or 0
+        counts.append(count)
+    return {"weeklyData": counts}
+
+@app.get("/api/dashboard/recent-sessions")
+def get_recent_sessions(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    recent = db.query(UserModuleHistoryModel).filter(UserModuleHistoryModel.user_id == user.id).order_by(desc(UserModuleHistoryModel.created_at)).limit(5).all()
+    results = []
+    for r in recent:
+        icon = "🎵" if r.category == "Soundscapes" else "✨" if r.category == "Meditation" else "🌬️"
+        results.append({
+            "title": r.module_title,
+            "type": r.category,
+            "duration": f"{int(r.duration_minutes)} min" if r.duration_minutes > 0 else "Just started",
+            "date": r.created_at.strftime("%b %d"),
+            "icon": icon,
+            "color": "#86b973"
+        })
+    return {"sessions": results}
+
+@app.get("/api/dashboard/mood-logs")
+def get_mood_logs(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    moods = db.query(MoodLogModel).filter(MoodLogModel.user_id == user.id).order_by(desc(MoodLogModel.created_at)).limit(10).all()
+    return {"logs": [{"mood": m.mood, "note": m.note, "date": m.created_at.strftime("%b %d, %I:%M %p")} for m in moods]}
+
+@app.get("/api/dashboard/recommendations")
+def get_recommendations(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    # Personalization Logic
+    # 1. Check favorites
+    top_fav = db.query(FavoriteModel.category, func.count(FavoriteModel.id)).filter(FavoriteModel.user_id == user.id).group_by(FavoriteModel.category).order_by(desc(func.count(FavoriteModel.id))).first()
+    
+    # 2. Check recent history dominant category
+    top_hist = db.query(UserModuleHistoryModel.category, func.count(UserModuleHistoryModel.id)).filter(UserModuleHistoryModel.user_id == user.id).group_by(UserModuleHistoryModel.category).order_by(desc(func.count(UserModuleHistoryModel.id))).first()
+    
+    # 3. Check time of day (night time logic)
+    hour = datetime.utcnow().hour
+    is_night = hour < 5 or hour > 20
+    
+    suggested_category = "Meditation"
+    reason = "Based on general wellness patterns."
+    
+    if is_night:
+        suggested_category = "Deep Sleep"
+        reason = "Since it's getting late, prepare for deep rest."
+    elif top_fav:
+        suggested_category = top_fav[0]
+        reason = f"Because you loved other {suggested_category} sessions."
+    elif top_hist:
+        suggested_category = top_hist[0]
+        reason = f"Based on your recent focus on {suggested_category}."
+        
+    return {
+        "insight": f"Personalized for you: {reason}",
+        "suggested_category": suggested_category,
+        "recommendation_title": f"{suggested_category} Mastery System"
+    }
+
+@app.get("/api/dashboard/milestones")
+def get_milestones(user: UserModel = Depends(get_current_user_from_header), db: Session = Depends(get_db)):
+    total_sessions = db.query(func.count(UserModuleHistoryModel.id)).filter(UserModuleHistoryModel.user_id == user.id, UserModuleHistoryModel.status == "completed").scalar() or 0
+    
+    milestones = []
+    milestones.append({"name": "First Step", "achieved": total_sessions >= 1, "description": "Completed your first session"})
+    milestones.append({"name": "Consistency", "achieved": total_sessions >= 5, "description": "Completed 5 sessions"})
+    milestones.append({"name": "Dedication", "achieved": total_sessions >= 10, "description": "Completed 10 sessions"})
+    
+    has_booked = db.query(func.count(BookingModel.id)).filter(BookingModel.user_id == user.id).scalar() or 0
+    milestones.append({"name": "Deep Healing", "achieved": has_booked > 0, "description": "Booked a 1-on-1 session"})
+
+    return {"milestones": milestones}
 
 if __name__ == "__main__":
     import uvicorn
